@@ -27,11 +27,15 @@
   font-size: $font-size-sm;
   font-weight: 500;
   font-family: $font-sans;
-  transition: background-color $transition-fast, color $transition-fast, opacity $transition-fast;
+  transition: color $transition-fast, opacity $transition-fast, box-shadow $transition-fast;
   cursor: pointer;
   border: none;
   background: transparent;
   color: $muted-foreground;
+
+  &:hover:not(:disabled):not(.triggerActive) {
+    color: $foreground;
+  }
 
   &:focus-visible {
     outline: $focus-ring-width solid $ring;
@@ -47,6 +51,12 @@
 .triggerActive {
   background-color: $background;
   color: $foreground;
+  box-shadow: $shadow-xs;
+
+  :global(:root[data-theme*='dark']) & {
+    background-color: color-mix(in srgb, #{$foreground} 10%, #{$muted});
+    box-shadow: $shadow-xs, inset 0 0 0 $border-width $border;
+  }
 }
 
 .content {

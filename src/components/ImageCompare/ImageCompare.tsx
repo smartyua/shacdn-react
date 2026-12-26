@@ -52,6 +52,7 @@ export const ImageCompare = forwardRef<HTMLDivElement, ImageCompareProps>(
     const [internal, setInternal] = useState(clamp(defaultPosition));
     const current = position === undefined ? internal : clamp(position);
     const frameRef = useRef<HTMLDivElement>(null);
+    const frameRectRef = useRef<DOMRect | null>(null);
     const dragging = useRef(false);
 
     const update = (next: number) => {
@@ -62,7 +63,7 @@ export const ImageCompare = forwardRef<HTMLDivElement, ImageCompareProps>(
     };
 
     const fromPointer = (event: PointerEvent<HTMLDivElement>) => {
-      const rect = frameRef.current?.getBoundingClientRect();
+      const rect = frameRectRef.current ?? frameRef.current?.getBoundingClientRect();
       if (!rect || rect.width === 0) return;
       update(((event.clientX - rect.left) / rect.width) * 100);
     };
@@ -96,7 +97,9 @@ export const ImageCompare = forwardRef<HTMLDivElement, ImageCompareProps>(
           ref={frameRef}
           className={styles.frame}
           onPointerDown={event => {
+            if (event.pointerType === 'mouse' && event.button !== 0) return;
             dragging.current = true;
+            frameRectRef.current = frameRef.current?.getBoundingClientRect() ?? null;
             event.currentTarget.setPointerCapture?.(event.pointerId);
             fromPointer(event);
           }}
@@ -105,9 +108,15 @@ export const ImageCompare = forwardRef<HTMLDivElement, ImageCompareProps>(
           }}
           onPointerUp={() => {
             dragging.current = false;
+            frameRectRef.current = null;
           }}
           onPointerCancel={() => {
             dragging.current = false;
+            frameRectRef.current = null;
+          }}
+          onLostPointerCapture={() => {
+            dragging.current = false;
+            frameRectRef.current = null;
           }}
         >
           <img className={styles.image} src={afterSrc} alt={afterAlt} draggable={false} />

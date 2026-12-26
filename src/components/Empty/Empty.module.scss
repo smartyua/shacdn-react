@@ -8,8 +8,7 @@
   padding: $spacing-xl;
   text-align: center;
   border-radius: $radius-lg;
-  border: 1px dashed $border;
-  background: $muted;
+  background: alpha($muted, 45%);
 }
 
 .header {

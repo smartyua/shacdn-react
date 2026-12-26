@@ -1,4 +1,4 @@
-import { Children, forwardRef, type HTMLAttributes, type ReactNode } from 'react';
+import { Children, forwardRef, isValidElement, type HTMLAttributes, type ReactNode } from 'react';
 import { cn } from '../../lib/cn';
 import styles from './AnimatedList.module.scss';
 
@@ -22,7 +22,7 @@ export const AnimatedList = forwardRef<HTMLDivElement, AnimatedListProps>(
       >
         {items.map((child, index) => (
           <div
-            key={index}
+            key={isValidElement(child) && child.key != null ? child.key : index}
             className={styles.item}
             style={{ animationDelay: `${index * step}ms` }}
           >

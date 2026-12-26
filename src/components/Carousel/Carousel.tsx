@@ -1,4 +1,5 @@
 import {
+  Children,
   createContext,
   useCallback,
   useContext,
@@ -10,20 +11,35 @@ import {
   type HTMLAttributes,
   type ReactNode,
 } from 'react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import styles from './Carousel.module.scss';
 
-type CarouselCtx = {
+type CarouselActionsCtx = {
   scrollRef: React.RefObject<HTMLUListElement | null>;
-  index: number;
+  targetIndexRef: React.MutableRefObject<number | null>;
   setIndex: (i: number) => void;
-  count: number;
   setCount: (n: number) => void;
+  scrollToSlide: (i: number) => void;
 };
 
-const CarouselContext = createContext<CarouselCtx | null>(null);
+type CarouselStateCtx = {
+  index: number;
+  count: number;
+};
 
-const useCarousel = (): CarouselCtx => {
-  const ctx = useContext(CarouselContext);
+const CarouselActionsContext = createContext<CarouselActionsCtx | null>(null);
+const CarouselStateContext = createContext<CarouselStateCtx | null>(null);
+
+const useCarouselActions = (): CarouselActionsCtx => {
+  const ctx = useContext(CarouselActionsContext);
+  if (!ctx) {
+    throw new Error('Carousel parts must be used within Carousel');
+  }
+  return ctx;
+};
+
+const useCarouselState = (): CarouselStateCtx => {
+  const ctx = useContext(CarouselStateContext);
   if (!ctx) {
     throw new Error('Carousel parts must be used within Carousel');
   }
@@ -36,19 +52,47 @@ export interface CarouselProps extends HTMLAttributes<HTMLDivElement> {
 
 export const Carousel = ({ className = '', children, ...props }: CarouselProps) => {
   const scrollRef = useRef<HTMLUListElement>(null);
-  const [index, setIndex] = useState(0);
-  const [count, setCount] = useState(0);
-  const value = useMemo(
-    () => ({ scrollRef, index, setIndex, count, setCount }),
-    [index, count]
+  const targetIndexRef = useRef<number | null>(null);
+  const [index, setIndexState] = useState(0);
+  const [count, setCountState] = useState(0);
+  const clampedIndex = count > 0 ? Math.min(index, count - 1) : 0;
+
+  if (clampedIndex !== index) {
+    setIndexState(clampedIndex);
+  }
+
+  const setIndex = useCallback((next: number) => {
+    setIndexState(prev => (prev === next ? prev : next));
+  }, []);
+  const setCount = useCallback((next: number) => {
+    setCountState(prev => (prev === next ? prev : next));
+  }, []);
+
+  const scrollToSlide = useCallback(
+    (nextIndex: number) => {
+      const el = scrollRef.current;
+      targetIndexRef.current = nextIndex;
+      setIndexState(prev => (prev === nextIndex ? prev : nextIndex));
+      if (!el) return;
+      el.scrollTo({ left: nextIndex * el.clientWidth, behavior: 'smooth' });
+    },
+    []
   );
 
+  const actions = useMemo(
+    () => ({ scrollRef, targetIndexRef, setIndex, setCount, scrollToSlide }),
+    [setIndex, setCount, scrollToSlide]
+  );
+  const state = useMemo(() => ({ index: clampedIndex, count }), [clampedIndex, count]);
+
   return (
-    <CarouselContext.Provider value={value}>
-      <div className={`${styles.root} ${className}`} role="region" aria-roledescription="carousel" {...props}>
-        {children}
-      </div>
-    </CarouselContext.Provider>
+    <CarouselActionsContext.Provider value={actions}>
+      <CarouselStateContext.Provider value={state}>
+        <div className={`${styles.root} ${className}`} role="region" aria-roledescription="carousel" {...props}>
+          {children}
+        </div>
+      </CarouselStateContext.Provider>
+    </CarouselActionsContext.Provider>
   );
 };
 
@@ -71,19 +115,47 @@ export const CarouselContent = ({
   children,
   ...props
 }: HTMLAttributes<HTMLUListElement>) => {
-  const { scrollRef, setIndex, setCount } = useCarousel();
+  const { scrollRef, targetIndexRef, setIndex, setCount } = useCarouselActions();
+  const childCount = Children.count(children);
+
+  useEffect(() => {
+    setCount(childCount);
+  }, [childCount, setCount]);
 
   useEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
     setCount(el.children.length);
+    let rafId = 0;
+    const clearProgrammaticTarget = () => {
+      targetIndexRef.current = null;
+    };
     const onScroll = () => {
-      const w = el.clientWidth || 1;
-      setIndex(Math.round(el.scrollLeft / w));
+      if (rafId !== 0) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = 0;
+        const w = el.clientWidth || 1;
+        const pendingTarget = targetIndexRef.current;
+        if (pendingTarget !== null) {
+          if (Math.abs(el.scrollLeft - pendingTarget * w) <= 2) {
+            targetIndexRef.current = null;
+            setIndex(pendingTarget);
+          }
+          return;
+        }
+        setIndex(Math.round(el.scrollLeft / w));
+      });
     };
     el.addEventListener('scroll', onScroll, { passive: true });
-    return () => el.removeEventListener('scroll', onScroll);
-  }, [scrollRef, setIndex, setCount]);
+    el.addEventListener('wheel', clearProgrammaticTarget, { passive: true });
+    el.addEventListener('pointerdown', clearProgrammaticTarget, { passive: true });
+    return () => {
+      if (rafId !== 0) window.cancelAnimationFrame(rafId);
+      el.removeEventListener('scroll', onScroll);
+      el.removeEventListener('wheel', clearProgrammaticTarget);
+      el.removeEventListener('pointerdown', clearProgrammaticTarget);
+    };
+  }, [scrollRef, targetIndexRef, setIndex, setCount]);
 
   return (
     <ul ref={scrollRef} className={`${styles.content} ${className}`} {...props}>
@@ -108,17 +180,21 @@ CarouselItem.displayName = 'CarouselItem';
 
 export const CarouselPrevious = ({
   className = '',
+  onClick,
   ...props
 }: ButtonHTMLAttributes<HTMLButtonElement>) => {
-  const { scrollRef, index, setIndex } = useCarousel();
+  const { targetIndexRef, scrollToSlide } = useCarouselActions();
+  const { index } = useCarouselState();
 
-  const go = useCallback(() => {
-    const el = scrollRef.current;
-    if (!el) return;
-    const next = Math.max(0, index - 1);
-    el.scrollTo({ left: next * el.clientWidth, behavior: 'smooth' });
-    setIndex(next);
-  }, [scrollRef, index, setIndex]);
+  const go = useCallback(
+    (e: React.MouseEvent<HTMLButtonElement>) => {
+      onClick?.(e);
+      if (e.defaultPrevented) return;
+      const base = targetIndexRef.current ?? index;
+      scrollToSlide(Math.max(0, base - 1));
+    },
+    [onClick, targetIndexRef, index, scrollToSlide]
+  );
 
   return (
     <button
@@ -126,10 +202,10 @@ export const CarouselPrevious = ({
       className={`${styles.control} ${styles.previous} ${className}`}
       aria-label="Previous slide"
       disabled={index <= 0}
-      onClick={go}
       {...props}
+      onClick={go}
     >
-      ‹
+      <ChevronLeft size={16} aria-hidden />
     </button>
   );
 };
@@ -138,17 +214,21 @@ CarouselPrevious.displayName = 'CarouselPrevious';
 
 export const CarouselNext = ({
   className = '',
+  onClick,
   ...props
 }: ButtonHTMLAttributes<HTMLButtonElement>) => {
-  const { scrollRef, index, count, setIndex } = useCarousel();
+  const { targetIndexRef, scrollToSlide } = useCarouselActions();
+  const { index, count } = useCarouselState();
 
-  const go = useCallback(() => {
-    const el = scrollRef.current;
-    if (!el) return;
-    const next = Math.min(count - 1, index + 1);
-    el.scrollTo({ left: next * el.clientWidth, behavior: 'smooth' });
-    setIndex(next);
-  }, [scrollRef, index, count, setIndex]);
+  const go = useCallback(
+    (e: React.MouseEvent<HTMLButtonElement>) => {
+      onClick?.(e);
+      if (e.defaultPrevented || count <= 0) return;
+      const base = targetIndexRef.current ?? index;
+      scrollToSlide(Math.min(count - 1, base + 1));
+    },
+    [onClick, targetIndexRef, index, count, scrollToSlide]
+  );
 
   return (
     <button
@@ -156,10 +236,10 @@ export const CarouselNext = ({
       className={`${styles.control} ${styles.next} ${className}`}
       aria-label="Next slide"
       disabled={index >= count - 1}
-      onClick={go}
       {...props}
+      onClick={go}
     >
-      ›
+      <ChevronRight size={16} aria-hidden />
     </button>
   );
 };
@@ -167,7 +247,8 @@ export const CarouselNext = ({
 CarouselNext.displayName = 'CarouselNext';
 
 export const CarouselDots = ({ className = '' }: { className?: string }) => {
-  const { scrollRef, index, count, setIndex } = useCarousel();
+  const { scrollToSlide } = useCarouselActions();
+  const { index, count } = useCarouselState();
 
   if (count <= 1) return null;
 
@@ -181,12 +262,7 @@ export const CarouselDots = ({ className = '' }: { className?: string }) => {
             data-active={i === index ? 'true' : 'false'}
             aria-label={`Go to slide ${i + 1}`}
             aria-current={i === index ? 'true' : undefined}
-            onClick={() => {
-              const el = scrollRef.current;
-              if (!el) return;
-              el.scrollTo({ left: i * el.clientWidth, behavior: 'smooth' });
-              setIndex(i);
-            }}
+            onClick={() => scrollToSlide(i)}
           />
         </li>
       ))}

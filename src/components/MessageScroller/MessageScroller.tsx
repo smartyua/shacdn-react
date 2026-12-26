@@ -3,6 +3,7 @@ import {
   forwardRef,
   useCallback,
   useContext,
+  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -382,14 +383,17 @@ export const MessageScrollerProvider = ({
       const viewport = viewportRef.current;
       if (!viewport) return false;
 
-      setAutoScrolling(true);
+      const behavior = options?.behavior ?? 'auto';
+      pinnedToEndRef.current = true;
+      setAutoScrolling(behavior === 'smooth');
       viewport.scrollTo({
         top: viewport.scrollHeight,
-        behavior: options?.behavior ?? 'auto',
+        behavior,
       });
-      pinnedToEndRef.current = true;
       scheduleGeometryUpdate(() => {
-        setAutoScrolling(false);
+        if (behavior !== 'smooth') {
+          setAutoScrolling(false);
+        }
       });
       return true;
     },
@@ -423,7 +427,7 @@ export const MessageScrollerProvider = ({
       itemsRef.current.set(messageId, { element, scrollAnchor });
 
       const pending = pendingScrollTargetRef.current;
-      if (pending?.messageId === messageId) {
+      if (pending !== null && messageId && pending.messageId === messageId) {
         scrollToMessage(messageId, pending.options);
       }
 
@@ -629,6 +633,14 @@ export const MessageScrollerViewport = forwardRef<HTMLDivElement, MessageScrolle
       if (!viewport) return;
 
       const atEnd = isAtScrollEnd(viewport.scrollTop, viewport.scrollHeight, viewport.clientHeight);
+      if (viewport.dataset.autoscrolling === 'true') {
+        if (atEnd) {
+          setAutoScrolling(false);
+          setPinnedToEnd(true);
+        }
+        scheduleGeometryUpdate();
+        return;
+      }
       setPinnedToEnd(atEnd);
       setAutoScrolling(false);
       scheduleGeometryUpdate();
@@ -655,9 +667,10 @@ export const MessageScrollerViewport = forwardRef<HTMLDivElement, MessageScrolle
       previousScrollHeightRef.current = viewport.scrollHeight;
       previousChildCountRef.current = content.children.length;
 
+      let initialRafId = 0;
       if (!initialScrollAppliedRef.current && content.children.length > 0) {
         initialScrollAppliedRef.current = true;
-        requestAnimationFrame(() => {
+        initialRafId = requestAnimationFrame(() => {
           applyInitialScroll();
         });
       }
@@ -689,6 +702,9 @@ export const MessageScrollerViewport = forwardRef<HTMLDivElement, MessageScrolle
         });
 
         const nextChildCount = content.children.length;
+        if (!initialScrollAppliedRef.current && nextChildCount > 0) {
+          initialScrollAppliedRef.current = true;
+        }
 
         if (visibilityTrackingActive && addedItems.length > 0) {
           addedItems.forEach((item) => {
@@ -746,13 +762,23 @@ export const MessageScrollerViewport = forwardRef<HTMLDivElement, MessageScrolle
 
       resizeObserverRef.current.observe(content);
 
+      const cancelSmoothAutoScroll = () => {
+        if (viewport.dataset.autoscrolling === 'true') {
+          setAutoScrolling(false);
+        }
+      };
       viewport.addEventListener('scroll', handleScroll, { passive: true });
+      viewport.addEventListener('wheel', cancelSmoothAutoScroll, { passive: true });
+      viewport.addEventListener('pointerdown', cancelSmoothAutoScroll, { passive: true });
       scheduleGeometryUpdate();
 
       return () => {
+        if (initialRafId !== 0) {
+          cancelAnimationFrame(initialRafId);
+        }
         viewport.removeEventListener('scroll', handleScroll);
-        intersectionObserverRef.current?.disconnect();
-        intersectionObserverRef.current = null;
+        viewport.removeEventListener('wheel', cancelSmoothAutoScroll);
+        viewport.removeEventListener('pointerdown', cancelSmoothAutoScroll);
         mutationObserverRef.current?.disconnect();
         mutationObserverRef.current = null;
         resizeObserverRef.current?.disconnect();
@@ -862,12 +888,14 @@ export const MessageScrollerContent = forwardRef<HTMLDivElement, MessageScroller
 MessageScrollerContent.displayName = 'MessageScrollerContent';
 
 export interface MessageScrollerItemProps extends HTMLAttributes<HTMLDivElement> {
-  messageId: string;
+  messageId?: string;
   scrollAnchor?: boolean;
 }
 
 export const MessageScrollerItem = forwardRef<HTMLDivElement, MessageScrollerItemProps>(
-  ({ className = '', messageId, scrollAnchor = false, ...props }, ref) => {
+  ({ className = '', messageId: messageIdProp, scrollAnchor = false, ...props }, ref) => {
+    const fallbackId = useId();
+    const messageId = messageIdProp ?? fallbackId;
     const { registerItem, unregisterItem } = useMessageScrollerContext();
     const itemRef = useRef<HTMLDivElement | null>(null);
 

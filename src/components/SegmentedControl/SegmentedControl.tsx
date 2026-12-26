@@ -3,7 +3,6 @@ import {
   useLayoutEffect,
   useRef,
   useState,
-  type CSSProperties,
   type HTMLAttributes,
   type KeyboardEvent,
   type ReactNode,
@@ -50,22 +49,45 @@ export const SegmentedControl = forwardRef<HTMLDivElement, SegmentedControlProps
     },
     ref
   ) => {
-    const [internal, setInternal] = useState(defaultValue ?? options[0]?.value ?? '');
+    const firstEnabledValue = options.find(option => !option.disabled)?.value ?? options[0]?.value ?? '';
+    const [internal, setInternal] = useState(defaultValue ?? firstEnabledValue);
     const current = value ?? internal;
+    const rootRef = useRef<HTMLDivElement | null>(null);
+    const indicatorRef = useRef<HTMLSpanElement | null>(null);
     const segmentRefs = useRef(new Map<string, HTMLButtonElement>());
-    const [box, setBox] = useState<IndicatorBox | null>(null);
+    const boxRef = useRef<IndicatorBox | null>(null);
+    const optionsKey = options.map(option => option.value).join('\u0000');
 
     useLayoutEffect(() => {
+      const applyBox = (next: IndicatorBox | null) => {
+        const indicator = indicatorRef.current;
+        if (!indicator) return;
+        const prev = boxRef.current;
+        if (prev && next && prev.x === next.x && prev.width === next.width) {
+          return;
+        }
+        boxRef.current = next;
+        if (next && next.width > 0) {
+          indicator.style.width = `${next.width}px`;
+          indicator.style.transform = `translate3d(${next.x}px, 0, 0)`;
+          indicator.setAttribute('data-ready', '');
+        } else {
+          indicator.removeAttribute('data-ready');
+        }
+      };
+
       const measure = () => {
         const node = segmentRefs.current.get(current);
-        setBox(node ? { x: node.offsetLeft, width: node.offsetWidth } : null);
+        applyBox(node ? { x: node.offsetLeft, width: node.offsetWidth } : null);
       };
+
       measure();
       if (typeof ResizeObserver === 'undefined') return;
       const observer = new ResizeObserver(measure);
+      if (rootRef.current) observer.observe(rootRef.current);
       segmentRefs.current.forEach(node => observer.observe(node));
       return () => observer.disconnect();
-    }, [current, options]);
+    }, [current, optionsKey]);
 
     const select = (next: string) => {
       if (next === current) return;
@@ -74,6 +96,8 @@ export const SegmentedControl = forwardRef<HTMLDivElement, SegmentedControlProps
     };
 
     const enabled = options.filter(option => !option.disabled && !disabled);
+    const focusTargetValue =
+      enabled.some(option => option.value === current) ? current : enabled[0]?.value;
 
     const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
       const index = enabled.findIndex(option => option.value === current);
@@ -92,24 +116,27 @@ export const SegmentedControl = forwardRef<HTMLDivElement, SegmentedControlProps
       segmentRefs.current.get(target.value)?.focus();
     };
 
+    const setRootRefs = (node: HTMLDivElement | null) => {
+      rootRef.current = node;
+      if (typeof ref === 'function') {
+        ref(node);
+      } else if (ref) {
+        ref.current = node;
+      }
+    };
+
     return (
       <div
-        ref={ref}
+        ref={setRootRefs}
         role="radiogroup"
         data-slot="segmented-control"
         aria-disabled={disabled || undefined}
         className={cn(styles.root, styles[size], fullWidth && styles.fullWidth, className)}
-        style={
-          {
-            ...style,
-            '--indicator-x': `${box?.x ?? 0}px`,
-            '--indicator-width': `${box?.width ?? 0}px`,
-          } as CSSProperties
-        }
+        style={style}
         onKeyDown={handleKeyDown}
         {...props}
       >
-        <span className={styles.indicator} data-ready={box && box.width > 0 ? '' : undefined} aria-hidden />
+        <span ref={indicatorRef} className={styles.indicator} aria-hidden />
         {options.map(option => {
           const checked = option.value === current;
           return (
@@ -122,7 +149,7 @@ export const SegmentedControl = forwardRef<HTMLDivElement, SegmentedControlProps
               type="button"
               role="radio"
               aria-checked={checked}
-              tabIndex={checked ? 0 : -1}
+              tabIndex={option.value === focusTargetValue ? 0 : -1}
               disabled={disabled || option.disabled}
               data-state={checked ? 'on' : 'off'}
               className={styles.segment}

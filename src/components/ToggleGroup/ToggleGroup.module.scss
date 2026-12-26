@@ -4,15 +4,14 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 1px;
+  gap: 2px;
   border-radius: $radius-md;
-  border: $border-width solid $border;
   background: $muted;
-  padding: 1px;
+  padding: 2px;
 }
 
 .group > * {
-  border-radius: calc($radius-md - 2px);
+  border-radius: $radius-sm;
   box-shadow: none;
   border: none !important;
   background: transparent;
@@ -24,6 +23,12 @@
 .group > *[data-state='on'] {
   background: $background;
   color: $foreground;
+  box-shadow: $shadow-xs;
+
+  :global(:root[data-theme*='dark']) & {
+    background: color-mix(in srgb, #{$foreground} 10%, #{$muted});
+    box-shadow: $shadow-xs, inset 0 0 0 $border-width $border;
+  }
 }
 
 .group > *[data-state='off']:hover:not(:disabled) {
@@ -34,4 +39,8 @@
 .group > *[data-state='on']:hover:not(:disabled) {
   background: $background;
   color: $foreground;
+
+  :global(:root[data-theme*='dark']) & {
+    background: color-mix(in srgb, #{$foreground} 12%, #{$muted});
+  }
 }

@@ -1,19 +1,19 @@
 @use '../../styles/variables.scss' as *;
 
 .root {
-  // Event chips keep the source calendar palette. Chrome follows the active theme.
-  --schedule-green-bg: #bde7db;
-  --schedule-green-fg: #005c42;
-  --schedule-purple-bg: #e3daf7;
-  --schedule-purple-fg: #594290;
-  --schedule-cyan-bg: #aee9f4;
-  --schedule-cyan-fg: #28555d;
-  --schedule-orange-bg: #fdd8b8;
-  --schedule-orange-fg: #774317;
-  --schedule-pink-bg: #fdd4e6;
-  --schedule-pink-fg: #813455;
-  --schedule-blue-bg: #c5e2f9;
-  --schedule-blue-fg: #0e5289;
+  // Event chips derive soft tints and high-contrast foregrounds from semantic/chart tokens.
+  --schedule-green-bg: color-mix(in srgb, #{$success} 18%, #{$card});
+  --schedule-green-fg: color-mix(in srgb, #{$success} 85%, #{$foreground});
+  --schedule-purple-bg: color-mix(in srgb, #{$chart-4} 22%, #{$card});
+  --schedule-purple-fg: color-mix(in srgb, #{$chart-4} 82%, #{$foreground});
+  --schedule-cyan-bg: color-mix(in srgb, #{$chart-2} 20%, #{$card});
+  --schedule-cyan-fg: color-mix(in srgb, #{$chart-2} 85%, #{$foreground});
+  --schedule-orange-bg: color-mix(in srgb, #{$warning} 22%, #{$card});
+  --schedule-orange-fg: color-mix(in srgb, #{$warning} 80%, #{$foreground});
+  --schedule-pink-bg: color-mix(in srgb, #{$chart-5} 22%, #{$card});
+  --schedule-pink-fg: color-mix(in srgb, #{$chart-5} 82%, #{$foreground});
+  --schedule-blue-bg: color-mix(in srgb, #{$chart-1} 20%, #{$card});
+  --schedule-blue-fg: color-mix(in srgb, #{$chart-1} 85%, #{$foreground});
   --axis: 4.5rem;
 
   display: flex;
@@ -21,6 +21,7 @@
   height: 100%;
   min-height: 32rem;
   overflow: hidden;
+  isolation: isolate;
   border: $border-width solid $border;
   border-radius: $radius-lg;
   background: $card;
@@ -37,18 +38,18 @@
 }
 
 :global(:root[data-theme*='dark']) .root {
-  --schedule-green-bg: #123d31;
-  --schedule-green-fg: #8fe0c6;
-  --schedule-purple-bg: #2d2547;
-  --schedule-purple-fg: #c9b8f5;
-  --schedule-cyan-bg: #11393f;
-  --schedule-cyan-fg: #93e3f1;
-  --schedule-orange-bg: #43301f;
-  --schedule-orange-fg: #f9c497;
-  --schedule-pink-bg: #43222f;
-  --schedule-pink-fg: #f6b3d0;
-  --schedule-blue-bg: #17324a;
-  --schedule-blue-fg: #a9d3f6;
+  --schedule-green-bg: color-mix(in srgb, #{$success} 24%, #{$card});
+  --schedule-green-fg: color-mix(in srgb, #{$success} 72%, #{$foreground});
+  --schedule-purple-bg: color-mix(in srgb, #{$chart-4} 26%, #{$card});
+  --schedule-purple-fg: color-mix(in srgb, #{$chart-4} 75%, #{$foreground});
+  --schedule-cyan-bg: color-mix(in srgb, #{$chart-2} 26%, #{$card});
+  --schedule-cyan-fg: color-mix(in srgb, #{$chart-2} 75%, #{$foreground});
+  --schedule-orange-bg: color-mix(in srgb, #{$warning} 26%, #{$card});
+  --schedule-orange-fg: color-mix(in srgb, #{$warning} 75%, #{$foreground});
+  --schedule-pink-bg: color-mix(in srgb, #{$chart-5} 26%, #{$card});
+  --schedule-pink-fg: color-mix(in srgb, #{$chart-5} 75%, #{$foreground});
+  --schedule-blue-bg: color-mix(in srgb, #{$chart-1} 26%, #{$card});
+  --schedule-blue-fg: color-mix(in srgb, #{$chart-1} 75%, #{$foreground});
 }
 
 .colorGreen {
@@ -193,16 +194,21 @@
 
 .viewIndicator {
   position: absolute;
-  top: 1px;
-  bottom: 1px;
-  left: 1px;
-  width: calc((100% - 2px) / 3);
-  border: $border-width solid $border;
+  top: 2px;
+  bottom: 2px;
+  left: 2px;
+  width: calc((100% - 4px) / 3);
   border-radius: $radius-sm;
-  background: $card;
+  background: $background;
+  box-shadow: $shadow-xs;
   transform: translateX(calc(var(--view-index) * 100%));
-  transition: transform $transition-base;
+  transition: transform 180ms $ease-spring;
   pointer-events: none;
+
+  :global(:root[data-theme*='dark']) & {
+    background: color-mix(in srgb, #{$foreground} 10%, #{$muted});
+    box-shadow: $shadow-xs, inset 0 0 0 $border-width $border;
+  }
 }
 
 .viewTab {
@@ -597,7 +603,7 @@
 .dragging {
   z-index: 30;
   opacity: 0.95;
-  box-shadow: 0 8px 24px -6px rgb(15 15 15 / 28%);
+  box-shadow: $shadow-overlay;
   cursor: grabbing;
 }
 

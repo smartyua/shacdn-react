@@ -23,6 +23,10 @@ export const DatePicker = forwardRef<HTMLDivElement, DatePickerProps>(
     const triggerRef = useRef<HTMLButtonElement>(null);
     const contentRef = useRef<HTMLDivElement>(null);
 
+    if (disabled && isOpen) {
+      setIsOpen(false);
+    }
+
     const selectedDate = value !== undefined ? value : internalValue;
 
     const close = useCallback(() => {
@@ -64,6 +68,15 @@ export const DatePicker = forwardRef<HTMLDivElement, DatePickerProps>(
       return date.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
     };
 
+    const handleFocusLeave = (relatedTarget: EventTarget | null) => {
+      const next = relatedTarget as Node | null;
+      if (!next) return;
+      if (triggerRef.current?.contains(next) || contentRef.current?.contains(next)) {
+        return;
+      }
+      setIsOpen(false);
+    };
+
     return (
       <div ref={ref} className={`${styles.datePickerWrapper} ${className}`} data-slot="date-picker">
         {label && <span className={styles.datePickerLabel}>{label}</span>}
@@ -73,8 +86,11 @@ export const DatePicker = forwardRef<HTMLDivElement, DatePickerProps>(
             type="button"
             className={styles.datePickerTrigger}
             onClick={() => !disabled && setIsOpen(!isOpen)}
+            onBlur={e => {
+              if (isOpen) handleFocusLeave(e.relatedTarget);
+            }}
             disabled={disabled}
-            aria-expanded={isOpen}
+            aria-expanded={isOpen && !disabled}
             aria-haspopup="dialog"
             data-slot="date-picker-trigger"
           >
@@ -96,6 +112,7 @@ export const DatePicker = forwardRef<HTMLDivElement, DatePickerProps>(
                 aria-label="Choose date"
                 data-slot="date-picker-content"
                 style={style}
+                onBlur={e => handleFocusLeave(e.relatedTarget)}
                 {...floatingProps}
               >
                 <Calendar

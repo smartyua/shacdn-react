@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useState, type HTMLAttributes } from 'react';
+import { forwardRef, useEffect, useRef, useState, type HTMLAttributes } from 'react';
 import { cn } from '../../lib/cn';
 import { prefersReducedMotion } from '../../lib/prefersReducedMotion';
 import { formatTicker } from './formatTicker';
@@ -74,21 +74,34 @@ export const NumberTicker = forwardRef<HTMLSpanElement, NumberTickerProps>(
     const destination = destinationFor(direction, safeValue, safeStart);
     const origin = originFor(direction, safeValue, safeStart);
     const snap = safeDuration <= 0 || prefersReducedMotion();
-    const [animated, setAnimated] = useState(origin);
-    const display = snap ? destination : animated;
+    const initialFormatted = formatTicker(snap ? destination : origin, decimalPlaces, prefix, suffix);
+    const [formatted, setFormatted] = useState(initialFormatted);
+    const currentNumericRef = useRef(snap ? destination : origin);
 
     useEffect(() => {
-      if (safeDuration <= 0 || prefersReducedMotion()) return undefined;
+      if (safeDuration <= 0 || prefersReducedMotion()) {
+        currentNumericRef.current = destination;
+        return undefined;
+      }
+      const from = currentNumericRef.current;
+      if (from === destination) {
+        const settledText = formatTicker(destination, decimalPlaces, prefix, suffix);
+        setFormatted(prev => (prev === settledText ? prev : settledText));
+        return undefined;
+      }
       let frame = 0;
       const started = performance.now();
       const tick = (now: number) => {
         const progress = Math.min(1, (now - started) / (safeDuration * 1000));
-        setAnimated(origin + (destination - origin) * easeOut(progress));
+        const current = from + (destination - from) * easeOut(progress);
+        currentNumericRef.current = current;
+        const nextText = formatTicker(current, decimalPlaces, prefix, suffix);
+        setFormatted(prev => (prev === nextText ? prev : nextText));
         if (progress < 1) frame = requestAnimationFrame(tick);
       };
       frame = requestAnimationFrame(tick);
       return () => cancelAnimationFrame(frame);
-    }, [destination, origin, safeDuration]);
+    }, [destination, origin, safeDuration, decimalPlaces, prefix, suffix]);
 
     return (
       <span
@@ -98,7 +111,7 @@ export const NumberTicker = forwardRef<HTMLSpanElement, NumberTickerProps>(
         data-direction={direction}
         {...props}
       >
-        {formatTicker(display, decimalPlaces, prefix, suffix)}
+        {snap ? formatTicker(destination, decimalPlaces, prefix, suffix) : formatted}
       </span>
     );
   }

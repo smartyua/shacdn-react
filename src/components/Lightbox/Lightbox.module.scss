@@ -13,8 +13,12 @@
   position: fixed;
   inset: 0;
   z-index: $z-overlay-backdrop;
-  background-color: hsl(0 0% 0% / 0.85);
+  background-color: color-mix(in srgb, #{$overlay-backdrop} 100%, black 70%);
   animation: lightboxOverlayEnter $overlay-enter;
+}
+
+.lightboxRoot[data-state='closed'] .overlay {
+  animation: shacdn-overlay-exit $overlay-exit forwards;
 }
 
 .content {
@@ -44,6 +48,10 @@
   }
 }
 
+.lightboxRoot[data-state='closed'] .content {
+  animation: lightboxContentExit $overlay-exit forwards;
+}
+
 .close {
   position: absolute;
   top: $spacing-md;
@@ -52,19 +60,20 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: hsl(0 0% 0% / 0.5);
-  border: none;
+  background: alpha($popover, 82%);
+  border: $border-width solid $border;
   padding: $spacing-sm;
   cursor: pointer;
   border-radius: $radius-sm;
-  color: $primary-foreground;
+  color: $popover-foreground;
+  box-shadow: $shadow-floating;
   transition:
     color $transition-fast,
     background-color $transition-fast,
     opacity $transition-fast;
 
   &:hover {
-    background: hsl(0 0% 0% / 0.7);
+    background: $popover;
   }
 
   &:focus-visible {
@@ -97,5 +106,16 @@
   to {
     opacity: 1;
     transform: scale(1);
+  }
+}
+
+@keyframes lightboxContentExit {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.96);
   }
 }

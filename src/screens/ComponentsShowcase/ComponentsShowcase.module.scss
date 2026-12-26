@@ -89,12 +89,11 @@ $preview-radius: $radius-lg;
   padding: 0 0.5rem;
   border-radius: 999px;
   background: $background;
-  border: $border-width solid $border;
   color: $muted-foreground;
   font-size: $font-size-xs;
   font-weight: 500;
   letter-spacing: $tracking-ui;
-  box-shadow: 0 1px 0 color-mix(in srgb, #{$foreground} 4%, transparent);
+  box-shadow: $shadow-xs;
 }
 
 .navList {
@@ -143,7 +142,6 @@ $preview-radius: $radius-lg;
   padding: clamp(1.25rem, 3vw, 2.5rem);
   box-sizing: border-box;
   background: $background;
-  border: $border-width solid color-mix(in srgb, #{$border} 75%, transparent);
   border-radius: 0;
   box-shadow: 0 1px 2px color-mix(in srgb, #{$foreground} 4%, transparent),
     0 12px 40px color-mix(in srgb, #{$foreground} 4%, transparent);
@@ -204,7 +202,6 @@ $preview-radius: $radius-lg;
   height: 1.5rem;
   padding: 0 0.625rem;
   border-radius: 999px;
-  border: $border-width solid $border;
   background: $muted;
   color: $muted-foreground;
   font-size: $font-size-xs;
@@ -225,7 +222,7 @@ $preview-radius: $radius-lg;
 
   h2 {
     font-size: 1.5rem;
-    font-weight: 650;
+    font-weight: 600;
     margin: 0 0 0.875rem;
     padding: 0;
     border-bottom: none;
@@ -246,7 +243,7 @@ $preview-radius: $radius-lg;
   > h2 + *:not(.sectionNote),
   > h2 + .sectionNote + * {
     @include dot-grid(1.125rem, 1.15px);
-    border: $border-width solid color-mix(in srgb, #{$border} 80%, transparent);
+    background-color: alpha($muted, 40%);
     border-radius: $preview-radius;
     padding: clamp(1.25rem, 3vw, 2rem);
     min-height: 8.5rem;
@@ -269,14 +266,13 @@ $preview-radius: $radius-lg;
 }
 
 .codeExample {
-  background-color: $card;
+  background-color: $muted;
   color: $foreground;
-  border: $border-width solid $border;
   border-radius: $radius-md;
   padding: 1rem 1.25rem;
   margin-top: 1rem;
   overflow-x: auto;
-  font-family: ui-monospace, 'SF Mono', Menlo, Monaco, Consolas, monospace;
+  font-family: $font-mono;
   font-size: 0.8125rem;
   line-height: 1.6;
 
@@ -368,7 +364,7 @@ $preview-radius: $radius-lg;
 
 .preview {
   @include dot-grid(1.125rem, 1.15px);
-  border: $border-width solid color-mix(in srgb, #{$border} 80%, transparent);
+  background-color: alpha($muted, 40%);
   border-radius: $preview-radius;
   padding: clamp(1.25rem, 3vw, 2rem);
   min-height: 8.5rem;
@@ -528,7 +524,7 @@ $preview-radius: $radius-lg;
 .orderTrackerTitle {
   margin: 0;
   font-size: $font-size-base;
-  font-weight: 650;
+  font-weight: 600;
   letter-spacing: $tracking-tight;
   color: $foreground;
 }
@@ -546,9 +542,8 @@ $preview-radius: $radius-lg;
   height: 1.75rem;
   padding: 0 0.65rem;
   border-radius: 999px;
-  border: $border-width solid $border;
-  background: $background;
-  color: $foreground;
+  background: $secondary;
+  color: $secondary-foreground;
   font-size: $font-size-xs;
   font-weight: 500;
   white-space: nowrap;
@@ -558,7 +553,7 @@ $preview-radius: $radius-lg;
   width: 0.4rem;
   height: 0.4rem;
   border-radius: 999px;
-  background: hsl(217 91% 60%);
+  background: $primary;
   flex-shrink: 0;
 }
 

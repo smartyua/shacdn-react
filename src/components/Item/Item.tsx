@@ -1,9 +1,19 @@
 import { type HTMLAttributes, forwardRef } from 'react';
 import styles from './Item.module.scss';
 
-export const Item = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(
-  ({ className = '', ...props }, ref) => (
-    <div ref={ref} className={`${styles.item} ${className}`} {...props} />
+export interface ItemProps extends HTMLAttributes<HTMLDivElement> {
+  variant?: 'default' | 'outline' | 'muted';
+}
+
+export const Item = forwardRef<HTMLDivElement, ItemProps>(
+  ({ variant = 'default', className = '', ...props }, ref) => (
+    <div
+      ref={ref}
+      data-slot="item"
+      data-variant={variant}
+      className={`${styles.item} ${styles[variant]} ${className}`.trim()}
+      {...props}
+    />
   )
 );
 Item.displayName = 'Item';

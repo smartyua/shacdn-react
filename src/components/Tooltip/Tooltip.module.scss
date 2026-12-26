@@ -11,26 +11,32 @@
   font-size: $font-size-xs;
   line-height: 1.4;
   border-radius: $radius-md;
-  animation: tooltipFadeIn 150ms $ease-spring;
+  box-shadow: $shadow-xs;
+  transform-origin: var(--floating-transform-origin, center);
+  animation: tooltipFadeIn 125ms $ease-spring;
   pointer-events: none;
   text-wrap: balance;
   overflow-wrap: break-word;
+
+  &[data-instant='true'] {
+    animation: none;
+  }
 }
 
 .top {
-  transform-origin: bottom;
+  transform-origin: var(--floating-transform-origin, bottom);
 }
 
 .bottom {
-  transform-origin: top;
+  transform-origin: var(--floating-transform-origin, top);
 }
 
 .left {
-  transform-origin: right;
+  transform-origin: var(--floating-transform-origin, right);
 }
 
 .right {
-  transform-origin: left;
+  transform-origin: var(--floating-transform-origin, left);
 }
 
 @keyframes tooltipFadeIn {

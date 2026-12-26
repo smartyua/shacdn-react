@@ -49,8 +49,8 @@
     outline: none;
 
     &:focus-visible {
-      border-color: $ring;
-      box-shadow: 0 0 0 3px alpha($ring, 50%);
+      outline: $focus-ring-width solid $ring;
+      outline-offset: $focus-ring-offset;
     }
   }
 }
@@ -73,37 +73,34 @@
   color: $secondary-foreground;
 
   &:is(button, a):hover {
-    background-color: color-mix(in oklch, $secondary, $foreground 5%);
+    background-color: color-mix(in srgb, #{$secondary} 92%, #{$foreground} 8%);
   }
 }
 
 .variantMuted .content {
-  // Muted bubbles often sit on a muted panel/scroller surface (same $muted token), so a
-  // background fill alone gives zero contrast. A border keeps the bubble legible regardless
-  // of what it's placed on, without touching the shared $muted token used site-wide.
-  border-color: $border;
+  border-color: transparent;
   background-color: $muted;
   color: $foreground;
 
   &:is(button, a):hover {
-    background-color: color-mix(in oklch, $muted, $foreground 5%);
+    background-color: color-mix(in srgb, #{$muted} 92%, #{$foreground} 8%);
   }
 }
 
 .variantTinted .content {
-  background-color: oklch(from hsl(var(--primary)) 0.93 calc(c * 0.4) h);
+  background-color: color-mix(in srgb, #{$primary} 12%, #{$background});
   color: $foreground;
 
   &:is(button, a):hover {
-    background-color: oklch(from hsl(var(--primary)) 0.88 calc(c * 0.5) h);
+    background-color: color-mix(in srgb, #{$primary} 18%, #{$background});
   }
 }
 
 :root[data-theme*='dark'] .variantTinted .content {
-  background-color: oklch(from hsl(var(--primary)) 0.3 calc(c * 0.4) h);
+  background-color: color-mix(in srgb, #{$primary} 20%, #{$card});
 
   &:is(button, a):hover {
-    background-color: oklch(from hsl(var(--primary)) 0.35 calc(c * 0.5) h);
+    background-color: color-mix(in srgb, #{$primary} 26%, #{$card});
   }
 }
 
@@ -161,7 +158,7 @@
 
 .reactions {
   position: absolute;
-  z-index: 10;
+  z-index: 1;
   display: flex;
   width: fit-content;
   flex-shrink: 0;

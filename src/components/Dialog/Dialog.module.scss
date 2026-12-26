@@ -13,8 +13,17 @@
   position: fixed;
   inset: 0;
   z-index: $z-overlay-backdrop;
-  background-color: hsl(0 0% 0% / 0.5);
+  background-color: $overlay-backdrop;
   animation: shacdn-overlay-enter $overlay-enter;
+}
+
+.dialogRoot[data-instant='true'] .dialogOverlay,
+.dialogRoot[data-instant='true'] .dialogContent {
+  animation: none !important;
+}
+
+.dialogRoot[data-state='closed'] .dialogOverlay {
+  animation: shacdn-overlay-exit $overlay-exit forwards;
 }
 
 .dialogContent {
@@ -23,7 +32,8 @@
   top: 50%;
   z-index: $z-overlay;
   transform: translate(-50%, -50%);
-  background: $background;
+  background: $popover;
+  color: $popover-foreground;
   border: $border-width solid $border;
   border-radius: $radius-lg;
   padding: $spacing-lg;
@@ -31,10 +41,8 @@
   width: 90vw;
   max-height: 85vh;
   overflow-y: auto;
-  box-shadow:
-    0 10px 15px -3px hsl(0 0% 0% / 0.1),
-    0 4px 6px -4px hsl(0 0% 0% / 0.1);
-  animation: contentShow 150ms $ease-spring;
+  box-shadow: $shadow-overlay;
+  animation: contentShow $content-enter;
 
   @media (min-width: 640px) {
     max-width: 32rem;
@@ -44,6 +52,10 @@
   &:focus {
     outline: none;
   }
+}
+
+.dialogRoot[data-state='closed'] .dialogContent {
+  animation: contentHide $overlay-exit forwards;
 }
 
 @keyframes contentShow {
@@ -57,10 +69,24 @@
   }
 }
 
+@keyframes contentHide {
+  from {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate(-50%, -48%) scale(0.96);
+  }
+}
+
 .dialogClose {
   position: absolute;
   top: $spacing-md;
   right: $spacing-md;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   background: transparent;
   border: none;
   padding: $spacing-xs;

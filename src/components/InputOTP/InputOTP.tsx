@@ -1,4 +1,4 @@
-import { useCallback, useState, type ClipboardEvent, type KeyboardEvent } from 'react';
+import { useCallback, useId, useState, type ClipboardEvent, type KeyboardEvent } from 'react';
 import styles from './InputOTP.module.scss';
 
 const padDigits = (s: string, length: number): string => {
@@ -27,10 +27,12 @@ export const InputOTP = ({
   id,
   'aria-invalid': ariaInvalid,
 }: InputOTPProps) => {
-  const baseId = id ?? 'otp';
+  const reactId = useId();
+  const baseId = id ?? reactId;
   const [internal, setInternal] = useState(() => padDigits(defaultValue, length));
 
-  const padded = valueControlled !== undefined ? padDigits(valueControlled, length) : internal;
+  const padded =
+    valueControlled !== undefined ? padDigits(valueControlled, length) : padDigits(internal, length);
 
   const emit = useCallback(
     (nextPadded: string) => {
@@ -79,11 +81,25 @@ export const InputOTP = ({
     }
   };
 
-  const onPaste = (e: ClipboardEvent<HTMLInputElement>) => {
+  const onPaste = (e: ClipboardEvent<HTMLInputElement>, startIndex: number) => {
     e.preventDefault();
-    const text = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, length);
-    emit(padDigits(text, length));
-    focusSlot(Math.min(text.length, length - 1));
+    const digits = e.clipboardData.getData('text').replace(/\D/g, '');
+    if (!digits) return;
+    if (startIndex === 0 || digits.length >= length) {
+      const text = digits.slice(0, length);
+      emit(padDigits(text, length));
+      focusSlot(Math.min(text.length, length - 1));
+      return;
+    }
+    const arr = padded.split('');
+    let cursor = startIndex;
+    for (const ch of digits) {
+      if (cursor >= length) break;
+      arr[cursor] = ch;
+      cursor += 1;
+    }
+    emit(arr.join(''));
+    focusSlot(Math.min(cursor, length - 1));
   };
 
   return (
@@ -109,7 +125,7 @@ export const InputOTP = ({
             aria-invalid={ariaInvalid === true || ariaInvalid === 'true' ? true : undefined}
             onChange={e => setChar(index, e.target.value)}
             onKeyDown={e => onKeyDown(e, index)}
-            onPaste={index === 0 ? onPaste : undefined}
+            onPaste={e => onPaste(e, index)}
           />
         );
       })}

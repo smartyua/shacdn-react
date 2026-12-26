@@ -14,6 +14,19 @@ export interface StepperProps extends Omit<HTMLAttributes<HTMLDivElement>, 'onCh
   'aria-label'?: string;
 }
 
+const getStepPrecision = (step: number): number => {
+  const s = step.toString();
+  if (s.includes('e-')) return Number.parseInt(s.split('e-')[1] ?? '0', 10);
+  const dec = s.split('.')[1];
+  return dec ? dec.length : 0;
+};
+
+const roundToStep = (val: number, step: number): number => {
+  if (!Number.isFinite(val) || !Number.isFinite(step) || step <= 0) return val;
+  const precision = getStepPrecision(step);
+  return Number(val.toFixed(precision));
+};
+
 export const Stepper = forwardRef<HTMLDivElement, StepperProps>(
   (
     {
@@ -41,20 +54,20 @@ export const Stepper = forwardRef<HTMLDivElement, StepperProps>(
 
     const updateValue = useCallback(
       (next: number) => {
-        const clamped = clamp(next);
+        const clamped = clamp(roundToStep(next, step));
         if (value === undefined) {
           setInternalValue(clamped);
         }
         onValueChange?.(clamped);
       },
-      [clamp, onValueChange, value]
+      [clamp, onValueChange, step, value]
     );
 
-    const decrement = () => updateValue(currentValue - step);
-    const increment = () => updateValue(currentValue + step);
+    const decrement = () => updateValue(roundToStep(currentValue - step, step));
+    const increment = () => updateValue(roundToStep(currentValue + step, step));
 
-    const canDecrement = !disabled && currentValue - step >= min;
-    const canIncrement = !disabled && currentValue + step <= max;
+    const canDecrement = !disabled && currentValue > min;
+    const canIncrement = !disabled && currentValue < max;
 
     return (
       <div

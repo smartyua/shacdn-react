@@ -45,7 +45,7 @@
 .sizeSm {
   height: $control-h-sm;
   border-radius: $radius-sm;
-  font-size: 0.8rem;
+  font-size: $font-size-xs;
 }
 
 .sizeMd {
@@ -141,8 +141,10 @@
   border: $border-width solid $border;
   background: $popover;
   color: $popover-foreground;
+  box-shadow: $shadow-floating;
   outline: none;
-  animation: comboboxPopIn $content-enter;
+  transform-origin: var(--floating-transform-origin, center);
+  animation: shacdn-floating-enter $content-enter;
 }
 
 .contentSm {
@@ -154,42 +156,11 @@
 }
 
 .content[data-side='top'] {
-  animation-name: comboboxPopInTop;
+  animation-name: shacdn-floating-enter-top;
 }
 
 .content[data-side='bottom'] {
-  animation-name: comboboxPopInBottom;
-}
-
-@keyframes comboboxPopInBottom {
-  from {
-    opacity: 0;
-    transform: translateY(-4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes comboboxPopInTop {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes comboboxPopIn {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
+  animation-name: shacdn-floating-enter-bottom;
 }
 
 .list {

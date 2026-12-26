@@ -29,7 +29,7 @@
   color: $foreground;
   border: $border-width solid $input;
   border-radius: $radius-md;
-  transition: background-color $transition-fast, opacity $transition-fast;
+  transition: border-color $transition-fast, background-color $transition-fast, opacity $transition-fast;
   cursor: pointer;
   text-align: left;
   white-space: nowrap;
@@ -38,10 +38,6 @@
   svg {
     flex-shrink: 0;
     opacity: 0.6;
-  }
-
-  &:hover:not(:disabled) {
-    background: $accent;
   }
 
   &:focus-visible {
@@ -57,44 +53,19 @@
 
 .popover {
   z-index: $z-floating;
-  animation: popIn $content-enter;
+  border-radius: $radius-lg;
+  border: $border-width solid $border;
+  background: $popover;
+  color: $popover-foreground;
+  box-shadow: $shadow-floating;
+  transform-origin: var(--floating-transform-origin, center);
+  animation: shacdn-floating-enter $content-enter;
 }
 
 .popover[data-side='top'] {
-  animation-name: popInTop;
+  animation-name: shacdn-floating-enter-top;
 }
 
 .popover[data-side='bottom'] {
-  animation-name: popInBottom;
-}
-
-@keyframes popInBottom {
-  from {
-    opacity: 0;
-    transform: translateY(-4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes popInTop {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes popIn {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
+  animation-name: shacdn-floating-enter-bottom;
 }

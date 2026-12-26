@@ -74,12 +74,23 @@ export const BubbleContent = forwardRef<HTMLDivElement, BubbleContentProps>(
     const classes = cx(styles.content, className);
 
     if (asChild && isValidElement(children)) {
-      const child = children as ReactElement<{ className?: string }>;
+      const child = children as ReactElement<{
+        className?: string;
+        ref?: React.Ref<HTMLDivElement>;
+      }>;
+      const childRef = child.props.ref;
+      const mergedRef = (node: HTMLDivElement | null) => {
+        for (const r of [ref, childRef]) {
+          if (typeof r === 'function') r(node);
+          else if (r) (r as { current: HTMLDivElement | null }).current = node;
+        }
+      };
       return cloneElement(child, {
         ...props,
+        ref: mergedRef,
         className: cx(classes, child.props.className),
         ...( { 'data-slot': 'bubble-content' } as Record<string, string> ),
-      });
+      } as Record<string, unknown>);
     }
 
     return (

@@ -239,7 +239,7 @@ export const ShadcnHome = () => {
                   ))}
                   <li className={styles.teamItem}>
                     <Avatar size="sm">
-                      <AvatarFallback style={{ background: 'var(--muted)' }}>
+                      <AvatarFallback>
                         <Users size={12} aria-hidden />
                       </AvatarFallback>
                     </Avatar>

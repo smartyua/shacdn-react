@@ -24,7 +24,7 @@
       left: 0;
       z-index: $z-sticky;
       height: calc(100vh - var(--site-header-height, #{$site-header-height}));
-      box-shadow: 0 0.5rem 1.5rem hsl(0 0% 0% / 0.12);
+      box-shadow: $shadow-overlay;
     }
   }
 }
@@ -376,9 +376,8 @@
   gap: $spacing-sm;
   min-height: 18rem;
   padding: $spacing-sm;
-  border: $border-width solid $border;
   border-radius: $radius-lg;
-  background: $card;
+  background: alpha($muted, 60%);
 }
 
 .columnHead {
@@ -409,7 +408,8 @@
   padding: $spacing-sm;
   border: $border-width solid $border;
   border-radius: $radius-md;
-  background: $background;
+  background: $card;
+  box-shadow: $shadow-xs;
   text-align: left;
   cursor: pointer;
   color: inherit;
@@ -455,7 +455,7 @@
 
 .dealValue {
   font-size: $font-size-sm;
-  font-weight: 650;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
@@ -568,7 +568,6 @@
   flex-direction: column;
   min-height: 0;
   height: 100%;
-  border-left: $border-width solid $border;
   background: $card;
 }
 
@@ -589,7 +588,7 @@
 .inspectorTitle {
   margin: 0;
   font-size: $font-size-lg;
-  font-weight: 650;
+  font-weight: 600;
   letter-spacing: $tracking-tight;
 }
 
@@ -797,6 +796,9 @@
 
 .crmMenubar {
   min-width: 0;
+  border: none;
+  background: transparent;
+  padding: 0;
 }
 
 .refreshHint {

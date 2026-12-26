@@ -17,6 +17,7 @@ import {
 import {
   composeRefs,
   FloatingPortal,
+  mergeSlotProps,
   useDismissLayer,
   useFloatingPosition,
   type FloatingAlign,
@@ -96,28 +97,30 @@ export const PopoverTrigger = forwardRef<HTMLElement, PopoverTriggerProps>(
     };
 
     if (asChild && isValidElement(children)) {
-      const child = children as ReactElement<{
-        className?: string;
-        onClick?: (e: MouseEvent<HTMLElement>) => void;
-        ref?: RefObject<HTMLElement | null>;
-      }>;
+      const child = children as ReactElement<
+        Record<string, unknown> & {
+          className?: string;
+          ref?: RefObject<HTMLElement | null>;
+        }
+      >;
       const childRef = child.props.ref;
       const mergedRef = (node: HTMLElement | null) => {
         composeRefs(ref, triggerRef, childRef)(node);
       };
-      // eslint-disable-next-line react-hooks/refs -- asChild ref merge runs on commit, not during render
-      return cloneElement(child, {
-        ...props,
-        ref: mergedRef,
-        className: `${styles.trigger} ${child.props.className ?? ''} ${className}`.trim(),
-        'aria-expanded': open,
-        'aria-haspopup': 'dialog',
-        'data-slot': 'popover-trigger',
-        onClick: (e: MouseEvent<HTMLElement>) => {
-          child.props.onClick?.(e);
-          handleClick(e);
+      const merged = mergeSlotProps(
+        {
+          ...props,
+          className,
+          onClick: handleClick,
         },
-      } as Record<string, unknown>);
+        child.props
+      );
+      merged.ref = mergedRef;
+      merged['aria-expanded'] = open;
+      merged['aria-haspopup'] = 'dialog';
+      merged['data-slot'] = 'popover-trigger';
+      // eslint-disable-next-line react-hooks/refs -- asChild ref merge runs on commit, not during render
+      return cloneElement(child, merged);
     }
 
     return (

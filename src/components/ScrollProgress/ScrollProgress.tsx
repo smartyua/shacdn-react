@@ -1,4 +1,11 @@
-import { forwardRef, useLayoutEffect, useState, type ProgressHTMLAttributes, type RefObject } from 'react';
+import {
+  forwardRef,
+  useCallback,
+  useLayoutEffect,
+  useRef,
+  type ProgressHTMLAttributes,
+  type RefObject,
+} from 'react';
 import { cn } from '../../lib/cn';
 import styles from './ScrollProgress.module.scss';
 
@@ -19,35 +26,78 @@ const readRatio = (scroller: HTMLElement | null) => {
 
 export const ScrollProgress = forwardRef<HTMLProgressElement, ScrollProgressProps>(
   ({ target, label = 'Reading progress', className, ...props }, ref) => {
-    const [progress, setProgress] = useState(0);
+    const barRef = useRef<HTMLProgressElement | null>(null);
+    const setRefs = useCallback(
+      (node: HTMLProgressElement | null) => {
+        barRef.current = node;
+        if (typeof ref === 'function') {
+          ref(node);
+        } else if (ref) {
+          ref.current = node;
+        }
+      },
+      [ref]
+    );
+
+    const boundSourceRef = useRef<HTMLElement | Window | null>(null);
+    const cleanupSourceRef = useRef<(() => void) | null>(null);
 
     useLayoutEffect(() => {
-      const read = () => {
+      const apply = () => {
+        const bar = barRef.current;
+        if (!bar) return;
         const next = readRatio(target?.current ?? null);
-        setProgress(prev => (prev === next ? prev : next));
+        const attr = String(next);
+        if (bar.getAttribute('value') !== attr) {
+          bar.setAttribute('value', attr);
+          bar.value = next;
+        }
       };
 
-      const source: HTMLElement | Window = target?.current ?? window;
-      source.addEventListener('scroll', read, { passive: true });
-      window.addEventListener('resize', read);
-      const frame = window.requestAnimationFrame(read);
-      const later = window.setTimeout(read, 150);
-      return () => {
-        window.cancelAnimationFrame(frame);
-        window.clearTimeout(later);
-        source.removeEventListener('scroll', read);
-        window.removeEventListener('resize', read);
-      };
-    }, [target]);
+      const desiredSource: HTMLElement | Window = target?.current ?? window;
+      if (boundSourceRef.current !== desiredSource) {
+        cleanupSourceRef.current?.();
+        let rafId = 0;
+        const schedule = () => {
+          if (rafId !== 0) return;
+          rafId = window.requestAnimationFrame(() => {
+            rafId = 0;
+            apply();
+          });
+        };
+        const onScroll = () => {
+          apply();
+        };
+        desiredSource.addEventListener('scroll', onScroll, { passive: true });
+        window.addEventListener('resize', schedule);
+        boundSourceRef.current = desiredSource;
+        apply();
+        cleanupSourceRef.current = () => {
+          if (rafId !== 0) window.cancelAnimationFrame(rafId);
+          desiredSource.removeEventListener('scroll', onScroll);
+          window.removeEventListener('resize', schedule);
+          boundSourceRef.current = null;
+        };
+      } else {
+        apply();
+      }
+    });
+
+    useLayoutEffect(
+      () => () => {
+        cleanupSourceRef.current?.();
+        cleanupSourceRef.current = null;
+      },
+      []
+    );
 
     return (
       <progress
         {...props}
-        ref={ref}
+        ref={setRefs}
         className={cn(styles.bar, className)}
         data-slot="scroll-progress"
         max={100}
-        value={progress}
         aria-label={label}
       />
     );

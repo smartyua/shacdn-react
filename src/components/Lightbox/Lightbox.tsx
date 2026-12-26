@@ -74,22 +74,42 @@ export const LightboxTrigger = forwardRef<HTMLElement, LightboxTriggerProps>(
     };
 
     if (asChild && isValidElement(children)) {
-      const child = children as ReactElement<{
-        className?: string;
-        onClick?: (e: MouseEvent<HTMLElement>) => void;
-        ref?: RefObject<HTMLElement | null>;
-      }>;
-
-      return cloneElement(child, {
+      const child = children as ReactElement<
+        Record<string, unknown> & {
+          className?: string;
+          ref?: RefObject<HTMLElement | null>;
+        }
+      >;
+      const childRef = child.props.ref;
+      const mergedRef = (node: HTMLElement | null) => {
+        composeRefsLocal(ref, childRef)(node);
+      };
+      const slotProps: Record<string, unknown> = {
         ...props,
-        ref,
-        className: `${styles.trigger} ${child.props.className ?? ''} ${className}`.trim(),
+        className,
         'data-slot': 'lightbox-trigger',
-        onClick: (e: MouseEvent<HTMLElement>) => {
-          child.props.onClick?.(e);
-          handleClick(e);
-        },
-      } as Record<string, unknown>);
+        onClick: handleClick,
+      };
+      const merged: Record<string, unknown> = { ...slotProps, ...child.props };
+      for (const key of Object.keys(slotProps)) {
+        const sv = slotProps[key];
+        const cv = child.props[key];
+        if (/^on[A-Z]/.test(key) && typeof sv === 'function' && typeof cv === 'function') {
+          merged[key] = (...args: unknown[]) => {
+            (cv as (...a: unknown[]) => void)(...args);
+            (sv as (...a: unknown[]) => void)(...args);
+          };
+        } else if (/^on[A-Z]/.test(key) && typeof sv === 'function' && cv === undefined) {
+          merged[key] = sv;
+        } else if (key === 'style' && sv && cv) {
+          merged.style = { ...(sv as Record<string, unknown>), ...(cv as Record<string, unknown>) };
+        }
+      }
+      merged.className = [child.props.className, className].filter(Boolean).join(' ').trim() || undefined;
+      merged.ref = mergedRef;
+      merged['data-slot'] = 'lightbox-trigger';
+
+      return cloneElement(child, merged);
     }
 
     return (

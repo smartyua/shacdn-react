@@ -16,4 +16,23 @@
   border: $border-width solid $border;
   background: $popover;
   color: $popover-foreground;
+  box-shadow: $shadow-floating;
+  transform-origin: var(--floating-transform-origin, center);
+  animation: shacdn-floating-enter $content-enter;
+}
+
+.content[data-side='top'] {
+  animation-name: shacdn-floating-enter-top;
+}
+
+.content[data-side='bottom'] {
+  animation-name: shacdn-floating-enter-bottom;
+}
+
+.content[data-side='left'] {
+  animation-name: shacdn-floating-enter-left;
+}
+
+.content[data-side='right'] {
+  animation-name: shacdn-floating-enter-right;
 }

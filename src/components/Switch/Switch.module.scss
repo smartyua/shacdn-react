@@ -15,8 +15,8 @@
   outline: none;
 
   &:focus-visible {
-    outline: 2px solid $ring;
-    outline-offset: 2px;
+    outline: $focus-ring-width solid $ring;
+    outline-offset: $focus-ring-offset;
   }
 
   &:checked {
@@ -41,12 +41,33 @@
     height: 1rem;
     border-radius: 9999px;
     background-color: $background;
-    transition: transform $transition-base;
+    box-shadow: $shadow-xs;
+    transition: transform 160ms $ease-spring, width $transition-fast;
     pointer-events: none;
   }
 
   &:checked::after {
     transform: translateX(1rem);
+  }
+
+  :global(:root[data-theme*='dark']) & {
+    &::after {
+      background-color: $foreground;
+    }
+
+    &:checked::after {
+      background-color: $primary-foreground;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    &:not(:disabled):active::after {
+      width: 1.125rem;
+    }
+
+    &:checked:not(:disabled):active::after {
+      transform: translateX(0.875rem);
+    }
   }
 }
 
@@ -63,5 +84,15 @@
 
   &:checked::after {
     transform: translateX(0.75rem);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    &:not(:disabled):active::after {
+      width: 0.875rem;
+    }
+
+    &:checked:not(:disabled):active::after {
+      transform: translateX(0.625rem);
+    }
   }
 }

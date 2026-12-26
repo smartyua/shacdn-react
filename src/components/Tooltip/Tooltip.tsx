@@ -5,12 +5,11 @@ import {
   isValidElement,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useRef,
   useState,
-  type FocusEvent,
   type HTMLAttributes,
-  type MouseEvent,
   type ReactElement,
   type ReactNode,
   type RefObject,
@@ -18,6 +17,7 @@ import {
 import {
   composeRefs,
   FloatingPortal,
+  mergeSlotProps,
   useFloatingPosition,
   type FloatingSide,
 } from '../Floating/Floating';
@@ -27,8 +27,8 @@ export interface TooltipProps {
   children: ReactNode;
 }
 
-export interface TooltipTriggerProps {
-  children: ReactElement;
+export interface TooltipTriggerProps extends HTMLAttributes<HTMLElement> {
+  children: ReactNode;
   asChild?: boolean;
 }
 
@@ -37,9 +37,26 @@ export interface TooltipContentProps extends HTMLAttributes<HTMLDivElement> {
   sideOffset?: number;
 }
 
+export interface TooltipProviderProps {
+  children: ReactNode;
+  delayDuration?: number;
+  skipDelayDuration?: number;
+}
+
+type TooltipProviderContextValue = {
+  delayDuration: number;
+  isWarm: () => boolean;
+  notifyOpen: () => void;
+  notifyClose: () => void;
+};
+
+const TooltipProviderContext = createContext<TooltipProviderContextValue | null>(null);
+
 type TooltipContextValue = {
   open: boolean;
-  setOpen: (open: boolean) => void;
+  instant: boolean;
+  requestOpen: () => void;
+  requestClose: () => void;
   triggerRef: RefObject<HTMLElement | null>;
 };
 
@@ -53,21 +70,107 @@ const useTooltip = (): TooltipContextValue => {
   return context;
 };
 
-export const TooltipProvider = ({ children }: { children: ReactNode }) => {
-  return <>{children}</>;
+export const TooltipProvider = ({
+  children,
+  delayDuration = 0,
+  skipDelayDuration = 300,
+}: TooltipProviderProps) => {
+  const warmRef = useRef(false);
+  const warmTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(
+    () => () => {
+      if (warmTimerRef.current) clearTimeout(warmTimerRef.current);
+    },
+    []
+  );
+
+  const isWarm = useCallback(() => warmRef.current, []);
+
+  const notifyOpen = useCallback(() => {
+    if (warmTimerRef.current) {
+      clearTimeout(warmTimerRef.current);
+      warmTimerRef.current = null;
+    }
+    warmRef.current = true;
+  }, []);
+
+  const notifyClose = useCallback(() => {
+    if (warmTimerRef.current) clearTimeout(warmTimerRef.current);
+    warmTimerRef.current = setTimeout(() => {
+      warmRef.current = false;
+      warmTimerRef.current = null;
+    }, skipDelayDuration);
+  }, [skipDelayDuration]);
+
+  const value = useMemo(
+    () => ({ delayDuration, isWarm, notifyOpen, notifyClose }),
+    [delayDuration, isWarm, notifyOpen, notifyClose]
+  );
+
+  return (
+    <TooltipProviderContext.Provider value={value}>{children}</TooltipProviderContext.Provider>
+  );
 };
 
 export const Tooltip = ({ children }: TooltipProps) => {
+  const provider = useContext(TooltipProviderContext);
   const [open, setOpenState] = useState(false);
+  const [instant, setInstant] = useState(false);
   const triggerRef = useRef<HTMLElement | null>(null);
+  const openTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isOpenRef = useRef(false);
+  const providerRef = useRef(provider);
 
-  const setOpen = useCallback((next: boolean) => {
-    setOpenState(next);
-  }, []);
+  useEffect(() => {
+    isOpenRef.current = open;
+    providerRef.current = provider;
+  }, [open, provider]);
+
+  useEffect(
+    () => () => {
+      if (openTimerRef.current) clearTimeout(openTimerRef.current);
+      if (isOpenRef.current) {
+        providerRef.current?.notifyClose();
+      }
+    },
+    []
+  );
+
+  const requestOpen = useCallback(() => {
+    if (openTimerRef.current) {
+      clearTimeout(openTimerRef.current);
+      openTimerRef.current = null;
+    }
+    const warm = provider?.isWarm() ?? false;
+    const delay = warm ? 0 : (provider?.delayDuration ?? 0);
+    if (delay <= 0) {
+      setInstant(warm);
+      setOpenState(true);
+      provider?.notifyOpen();
+    } else {
+      openTimerRef.current = setTimeout(() => {
+        setInstant(false);
+        setOpenState(true);
+        provider?.notifyOpen();
+      }, delay);
+    }
+  }, [provider]);
+
+  const requestClose = useCallback(() => {
+    if (openTimerRef.current) {
+      clearTimeout(openTimerRef.current);
+      openTimerRef.current = null;
+    }
+    setOpenState(prev => {
+      if (prev) provider?.notifyClose();
+      return false;
+    });
+  }, [provider]);
 
   const contextValue = useMemo(
-    () => ({ open, setOpen, triggerRef }),
-    [open, setOpen]
+    () => ({ open, instant, requestOpen, requestClose, triggerRef }),
+    [open, instant, requestOpen, requestClose]
   );
 
   return (
@@ -78,89 +181,55 @@ export const Tooltip = ({ children }: TooltipProps) => {
 };
 
 export const TooltipTrigger = forwardRef<HTMLElement, TooltipTriggerProps>(
-  ({ children, asChild = false }, ref) => {
-    const { setOpen, triggerRef } = useTooltip();
+  ({ children, asChild = false, ...restProps }, ref) => {
+    const { requestOpen, requestClose, triggerRef } = useTooltip();
 
-    const handleMouseEnter = useCallback(() => setOpen(true), [setOpen]);
-    const handleMouseLeave = useCallback(() => setOpen(false), [setOpen]);
-    const handleFocus = useCallback(() => setOpen(true), [setOpen]);
-    const handleBlur = useCallback(() => setOpen(false), [setOpen]);
-
-    if (asChild && isValidElement(children)) {
-      const child = children as ReactElement<{
-        className?: string;
-        onMouseEnter?: (e: MouseEvent<HTMLElement>) => void;
-        onMouseLeave?: (e: MouseEvent<HTMLElement>) => void;
-        onFocus?: (e: FocusEvent<HTMLElement>) => void;
-        onBlur?: (e: FocusEvent<HTMLElement>) => void;
-        ref?: RefObject<HTMLElement | null>;
-      }>;
-      const childRef = child.props.ref;
-      const mergedRef = (node: HTMLElement | null) => {
-        composeRefs(ref, triggerRef, childRef)(node);
-      };
-
-      // eslint-disable-next-line react-hooks/refs -- asChild ref merge runs on commit, not during render
-      return cloneElement(child, {
-        ref: mergedRef as unknown as RefObject<HTMLElement | null>,
-        onMouseEnter: (e: MouseEvent<HTMLElement>) => {
-          child.props.onMouseEnter?.(e);
-          handleMouseEnter();
-        },
-        onMouseLeave: (e: MouseEvent<HTMLElement>) => {
-          child.props.onMouseLeave?.(e);
-          handleMouseLeave();
-        },
-        onFocus: (e: FocusEvent<HTMLElement>) => {
-          child.props.onFocus?.(e);
-          handleFocus();
-        },
-        onBlur: (e: FocusEvent<HTMLElement>) => {
-          child.props.onBlur?.(e);
-          handleBlur();
-        },
-      });
-    }
+    const slotProps: Record<string, unknown> = {
+      ...restProps,
+      onMouseEnter: () => requestOpen(),
+      onMouseLeave: () => requestClose(),
+      onFocus: () => requestOpen(),
+      onBlur: () => requestClose(),
+    };
 
     if (isValidElement(children)) {
-      const child = children as ReactElement<{
-        onMouseEnter?: (e: MouseEvent<HTMLElement>) => void;
-        onMouseLeave?: (e: MouseEvent<HTMLElement>) => void;
-        onFocus?: (e: FocusEvent<HTMLElement>) => void;
-        onBlur?: (e: FocusEvent<HTMLElement>) => void;
-        ref?: RefObject<HTMLElement | null>;
-      }>;
+      const child = children as ReactElement<
+        Record<string, unknown> & { ref?: RefObject<HTMLElement | null> }
+      >;
       const childRef = child.props.ref;
       const mergedRef = (node: HTMLElement | null) => {
         composeRefs(ref, triggerRef, childRef)(node);
       };
 
+      void asChild;
       // eslint-disable-next-line react-hooks/refs -- asChild ref merge runs on commit, not during render
       return cloneElement(child, {
+        ...mergeSlotProps(slotProps, child.props),
         ref: mergedRef as unknown as RefObject<HTMLElement | null>,
-        onMouseEnter: (e: MouseEvent<HTMLElement>) => {
-          child.props.onMouseEnter?.(e);
-          handleMouseEnter();
-        },
-        onMouseLeave: (e: MouseEvent<HTMLElement>) => {
-          child.props.onMouseLeave?.(e);
-          handleMouseLeave();
-        },
-        onFocus: (e: FocusEvent<HTMLElement>) => {
-          child.props.onFocus?.(e);
-          handleFocus();
-        },
-        onBlur: (e: FocusEvent<HTMLElement>) => {
-          child.props.onBlur?.(e);
-          handleBlur();
-        },
       });
     }
 
     return (
       <span
         ref={composeRefs(ref as RefObject<HTMLSpanElement>, triggerRef as RefObject<HTMLSpanElement>)}
-        style={{ display: 'inline-flex' }}
+        style={{ display: 'inline-flex', ...restProps.style }}
+        {...restProps}
+        onMouseEnter={e => {
+          restProps.onMouseEnter?.(e);
+          requestOpen();
+        }}
+        onMouseLeave={e => {
+          restProps.onMouseLeave?.(e);
+          requestClose();
+        }}
+        onFocus={e => {
+          restProps.onFocus?.(e);
+          requestOpen();
+        }}
+        onBlur={e => {
+          restProps.onBlur?.(e);
+          requestClose();
+        }}
       >
         {children}
       </span>
@@ -179,7 +248,7 @@ const TooltipContentPositioned = ({
   children,
   ...props
 }: TooltipContentPositionedProps) => {
-  const { triggerRef } = useTooltip();
+  const { triggerRef, instant } = useTooltip();
   const contentRef = useRef<HTMLDivElement>(null);
 
   const { style, floatingProps } = useFloatingPosition({
@@ -197,6 +266,7 @@ const TooltipContentPositioned = ({
         ref={contentRef}
         role="tooltip"
         data-slot="tooltip-content"
+        data-instant={instant ? 'true' : undefined}
         className={`${styles.tooltipContent} ${styles[floatingProps['data-side']]} ${className}`}
         style={style}
         {...floatingProps}

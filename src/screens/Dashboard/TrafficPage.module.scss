@@ -117,12 +117,12 @@
 }
 
 .flowNodeStatus[data-status='healthy'] .flowNodeStatusDot {
-  background-color: hsl(142.1 76.2% 36.3%);
+  background-color: $success;
   animation: trafficStatusPulse 2.4s ease-in-out infinite;
 }
 
 .flowNodeStatus[data-status='degraded'] .flowNodeStatusDot {
-  background-color: hsl(38 92% 50%);
+  background-color: $warning;
 }
 
 .flowNodeStatus[data-status='incident'] .flowNodeStatusDot {

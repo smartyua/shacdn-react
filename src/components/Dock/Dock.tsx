@@ -7,6 +7,7 @@ import {
   type PointerEvent,
 } from 'react';
 import { cn } from '../../lib/cn';
+import { prefersReducedMotion } from '../../lib/prefersReducedMotion';
 import { dockScale } from './dockScale';
 import styles from './Dock.module.scss';
 
@@ -43,11 +44,14 @@ const applyScales = (
   magnification: number,
   distance: number
 ) => {
-  const items = dock.querySelectorAll<HTMLElement>('[data-slot="dock-item"]');
-  items.forEach(item => {
+  const items = Array.from(dock.querySelectorAll<HTMLElement>('[data-slot="dock-item"]'));
+  // Batch all DOM layout reads first before any style writes to avoid N× layout thrashing.
+  const centers = items.map(item => {
     const rect = item.getBoundingClientRect();
-    const center = orientation === 'vertical' ? rect.top + rect.height / 2 : rect.left + rect.width / 2;
-    const scale = dockScale(pointer, center, distance, size, magnification);
+    return orientation === 'vertical' ? rect.top + rect.height / 2 : rect.left + rect.width / 2;
+  });
+  items.forEach((item, idx) => {
+    const scale = dockScale(pointer, centers[idx] ?? 0, distance, size, magnification);
     item.style.setProperty('--dock-scale', scale.toFixed(3));
   });
 };
@@ -73,6 +77,9 @@ export const Dock = forwardRef<HTMLDivElement, DockProps>(
     const move = useCallback(
       (event: PointerEvent<HTMLDivElement>) => {
         onPointerMove?.(event);
+        if ((event.pointerType && event.pointerType !== 'mouse') || prefersReducedMotion()) {
+          return;
+        }
         const dock = event.currentTarget;
         const pointer = orientation === 'vertical' ? event.clientY : event.clientX;
         applyScales(dock, pointer, orientation, restSize, magnification, distance);

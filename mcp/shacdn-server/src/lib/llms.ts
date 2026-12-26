@@ -39,7 +39,7 @@ Import \`src/styles/theme-init\` and \`src/styles/globals.scss\` once in the app
 
 const MCP = `## MCP server
 
-Local stdio server (\`mcp/shacdn-server\`). Tools: list_components, search_components, get_component, get_component_bundle, get_install_command, get_design_system, get_integration_guide, install_to_project, list_screen_patterns, get_screen_pattern.`;
+Local stdio server (\`mcp/shacdn-server\`). Tools: list_components, search_components, get_component_contract, compose_components, get_component, get_component_bundle, get_install_command, get_design_system, get_integration_guide, install_to_project, list_screen_patterns, get_screen_pattern.`;
 
 /** Short index: one line per component. Served as `/llms.txt`. */
 export const buildLlmsTxt = (): string => {
@@ -97,9 +97,14 @@ ${MCP}
 
 ## Rules for agents
 
-- Use tokens from \`variables.scss\` (\`$primary\`, \`$border\`, \`$control-h-md\`, …); never hardcode colors.
+- Prefer \`get_component_contract\` (compact Props/slots/asChild/providers) and \`compose_components\` (multi-component wiring & anti-pattern checks) before fetching full source bundles.
+- Use tokens from \`variables.scss\` (\`$primary\`, \`$border\`, \`$control-h-md\`, …); never hardcode hex/HSL colors or \`transition: all\`.
 - \`--border\` and \`--input\` carry alpha in dark mode: use \`alpha($border, 50%)\`, not \`hsl(var(--border) / 0.5)\`.
-- Components use relative imports only; keep the folder layout \`components/Name/Name.tsx\`.
+- Border restraint: \`Card\`, \`DialogContent\`, \`DrawerContent\`, and \`PopoverContent\` own the outer border; child primitives (\`Accordion\`, \`Table\`, \`ChartContainer\`, \`Calendar\`, \`Item\` default, \`Empty\`, \`CodeBlock\`, \`DataList\`) are borderless by default — do not wrap them in extra bordered containers.
+- Dark-mode elevation ramp: \`$background\` (3.9%) < \`$card\` (9%) < \`$popover\` / \`$muted\` (14.9%) < active pill.
+- Trigger wiring: pass \`asChild\` on \`DropdownMenuTrigger\`, \`PopoverTrigger\`, \`TooltipTrigger\`, \`HoverCardTrigger\`, and \`CollapsibleTrigger\` when wrapping \`<Button>\`; pass \`href\` to \`<Button>\` for links.
+- Re-render rule: call \`useToastActions()\` (not \`useToast()\`) in components that only trigger toasts; wrap app/toolbar root in \`<TooltipProvider>\` for instant tooltip warm-handoff; use \`<Dialog instant>\` (via \`CommandDialog\`) for \`⌘K\` palettes.
+- Components use relative imports only; keep the folder layout \`components/Name/Name.tsx\`. Never copy demo-only \`Locale\` or \`SiteHeader\`.
 - Arrow functions, \`forwardRef\`, \`displayName\`, and correct ARIA roles are part of every component.
 
 ## Components

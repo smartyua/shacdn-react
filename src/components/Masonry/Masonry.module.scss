@@ -32,11 +32,6 @@
 .item {
   break-inside: avoid;
   margin-bottom: $spacing-md;
-  border-radius: $radius-lg;
-  border: $border-width solid $border;
-  background-color: $card;
-  color: $card-foreground;
-  padding: $spacing-md;
 }
 
 .gapSm .item {

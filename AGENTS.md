@@ -62,12 +62,19 @@ Behavioural changes need tests. Docs, comments and formatting are exempt from te
 
 - **Arrow functions only.** No `function` declarations; see `.cursor/rules/arrow-functions.mdc`.
 - **Tokens, not literals.** Colours, spacing, radii and control heights come from
-  `variables.scss`. Never hardcode hex values.
+  `variables.scss`. Never hardcode hex/HSL values or `transition: all`.
+- **Surface hierarchy over nested borders.** `Card`, `DialogContent`, `DrawerContent`, and
+  `PopoverContent` own the outer border; child primitives (`Accordion`, `Table`, `ChartContainer`,
+  `Calendar`, `Item` default, `Empty`, `CodeBlock`, `DataList`) stay borderless inside them.
+  In dark mode preserve `$background` (3.9%) < `$card` (9%) < `$popover` (14.9%) < active pill.
+- **Re-render discipline.** Use `useToastActions()` (not `useToast()`) in components that only
+  trigger notifications; keep `<TooltipProvider>` mounted above tooltips for warm-handoff; use
+  `asChild` on `*Trigger` components wrapping `<Button>`.
 - **Design parity.** ui.shadcn.com is the reference. Record deltas in
   `docs/SHADCN_PARITY_MATRIX.md` rather than silently diverging.
 - **Accessibility.** Correct roles, labels, and keyboard paths are part of "done".
 
-## Two traps worth knowing
+## Three traps worth knowing
 
 1. **`--border` and `--input` carry alpha in dark mode** (`0 0% 100% / 0.1`). Composing more
    alpha with `hsl(var(--border) / 0.5)` produces invalid CSS. Use `alpha($border, 50%)`.
@@ -75,11 +82,18 @@ Behavioural changes need tests. Docs, comments and formatting are exempt from te
 2. **jsdom performs no layout**, so floating surfaces stay `visibility: hidden` and drop out
    of the accessibility tree, breaking `getByRole`. Use `useStubbedLayout()` from
    `src/test/layout.ts` when testing anything portaled.
+3. **Native `:disabled` controls and `userEvent`**. Keep `cursor: not-allowed; opacity: 0.5;`
+   on native `<button>`, `<input>`, `<textarea>`, and `<select>` — adding `pointer-events: none`
+   causes `@testing-library/user-event` disabled click tests to throw instead of asserting a no-op.
 
-## Keeping the MCP catalog honest
+## Keeping the MCP catalog & `llms.txt` honest
 
-`mcp/shacdn-server/src/catalog.ts` describes every component to other agents.
-`mcp/shacdn-server/catalog.test.ts` fails if it drifts from the filesystem — if you add,
-rename or re-export a component, update the catalog and the barrel in the same change.
+`mcp/shacdn-server/src/catalog.ts` describes every component to other agents, and the MCP server
+exposes token-efficient `get_component_contract` and `compose_components` endpoints for prop/slot
+discovery and multi-component wiring.
+`mcp/shacdn-server/catalog.test.ts` and `llms.test.ts` fail on drift — if you add, rename or
+re-export a component or MCP tool, update `catalog.ts`, `src/components/index.ts`, and
+`src/screens/Docs/AiDocs.copy.ts`, then regenerate `public/llms*.txt` and `public/catalog.json`
+with `npm run shacdn:llms`.
 
 More detail: [`docs/AI_AGENT_GUIDE.md`](./docs/AI_AGENT_GUIDE.md) and `.cursor/rules/`.

@@ -3,7 +3,9 @@ import {
   createContext,
   forwardRef,
   isValidElement,
+  useCallback,
   useContext,
+  useMemo,
   useRef,
   type AnchorHTMLAttributes,
   type HTMLAttributes,
@@ -107,10 +109,18 @@ export const TabNav = forwardRef<HTMLElement, TabNavProps>(
       }
     };
 
+    const composedRootRef = useCallback(
+      (node: HTMLElement | null) => {
+        composeRefs(ref, rootRef)(node);
+      },
+      [ref]
+    );
+    const contextValue = useMemo(() => ({ size }), [size]);
+
     return (
-      <TabNavContext.Provider value={{ size }}>
+      <TabNavContext.Provider value={contextValue}>
         <nav
-          ref={composeRefs(ref, rootRef)}
+          ref={composedRootRef}
           data-slot="tab-nav"
           data-size={size}
           className={cn(styles.root, styles[size], className)}
@@ -140,6 +150,7 @@ export const TabNavLink = forwardRef<HTMLAnchorElement, TabNavLinkProps>(
       asChild = false,
       href,
       disabled,
+      tabIndex,
       onClick,
       children,
       ...props
@@ -167,6 +178,7 @@ export const TabNavLink = forwardRef<HTMLAnchorElement, TabNavLinkProps>(
     if (asChild && isValidElement(children)) {
       const child = children as ReactElement<{
         className?: string;
+        tabIndex?: number;
         onClick?: (e: MouseEvent<HTMLAnchorElement>) => void;
         ref?: RefObject<HTMLAnchorElement | null>;
       }>;
@@ -182,10 +194,15 @@ export const TabNavLink = forwardRef<HTMLAnchorElement, TabNavLinkProps>(
         'data-size': size,
         'aria-current': active ? 'page' : undefined,
         'aria-disabled': isDisabled || undefined,
+        tabIndex: isDisabled ? -1 : (tabIndex ?? child.props.tabIndex),
         className: cn(classNames, child.props.className),
         onClick: (e: MouseEvent<HTMLAnchorElement>) => {
+          if (isDisabled) {
+            e.preventDefault();
+            return;
+          }
           child.props.onClick?.(e);
-          handleClick(e);
+          onClick?.(e);
         },
       } as Record<string, unknown>);
     }
@@ -202,7 +219,7 @@ export const TabNavLink = forwardRef<HTMLAnchorElement, TabNavLinkProps>(
         aria-disabled={isDisabled || undefined}
         className={classNames}
         onClick={handleClick}
-        tabIndex={isDisabled ? -1 : undefined}
+        tabIndex={isDisabled ? -1 : tabIndex}
       >
         {children}
       </a>

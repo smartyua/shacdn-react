@@ -18,7 +18,7 @@ Import `src/styles/theme-init` and `src/styles/globals.scss` once in the app ent
 
 ## MCP server
 
-Local stdio server (`mcp/shacdn-server`). Tools: list_components, search_components, get_component, get_component_bundle, get_install_command, get_design_system, get_integration_guide, install_to_project, list_screen_patterns, get_screen_pattern.
+Local stdio server (`mcp/shacdn-server`). Tools: list_components, search_components, get_component_contract, compose_components, get_component, get_component_bundle, get_install_command, get_design_system, get_integration_guide, install_to_project, list_screen_patterns, get_screen_pattern.
 
 ## Components (133)
 
@@ -85,7 +85,7 @@ Local stdio server (`mcp/shacdn-server`). Tools: list_components, search_compone
 - InputGroup: Input with prefix/suffix addon.
 - InputMask: Masked text input for phones, dates, and codes.
 - InputOTP: One-time password / PIN input.
-- Item: List item row pattern.
+- Item: List item row pattern (borderless default, outline, or muted).
 - JsonViewer: Collapsible JSON tree with paging for long arrays and copy value / path.
 - Kbd: Keyboard shortcut display.
 - Label: Form field label.

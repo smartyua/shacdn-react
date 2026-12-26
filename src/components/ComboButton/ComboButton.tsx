@@ -110,6 +110,7 @@ export const ComboButtonMenu = ({
           className={`${styles.menuTrigger} ${className}`}
           aria-label="Open menu"
           data-slot="combo-button-menu-trigger"
+          data-variant={variant}
         >
           <ChevronDown size={16} aria-hidden="true" />
         </Button>

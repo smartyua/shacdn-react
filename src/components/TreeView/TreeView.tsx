@@ -39,6 +39,7 @@ export const TreeView = forwardRef<HTMLUListElement, TreeViewProps>(
       onSelect,
       renderMeta,
       className,
+      onKeyDown,
       ...props
     },
     ref
@@ -48,10 +49,34 @@ export const TreeView = forwardRef<HTMLUListElement, TreeViewProps>(
     const openIds = useMemo(() => new Set(expanded ?? internalExpanded), [expanded, internalExpanded]);
     const selectedId = selected === undefined ? internalSelected : selected;
     const visible = useMemo(() => flattenVisible(items, openIds), [items, openIds]);
+    const parentById = useMemo(() => {
+      const map = new Map<string, string | null>();
+      const walk = (nodes: TreeNode[], parentId: string | null) => {
+        for (const node of nodes) {
+          map.set(node.id, parentId);
+          if (node.children?.length) walk(node.children, node.id);
+        }
+      };
+      walk(items, null);
+      return map;
+    }, [items]);
     const [activeId, setActiveId] = useState<string | null>(null);
-    const focusId = visible.some(row => row.node.id === activeId)
-      ? activeId
-      : visible.find(row => row.node.id === selectedId)?.node.id ?? visible[0]?.node.id;
+    const visibleSet = useMemo(() => new Set(visible.map(row => row.node.id)), [visible]);
+    const resolveNearestVisible = (startId: string | null | undefined): string | undefined => {
+      let cursor = startId ?? null;
+      while (cursor) {
+        if (visibleSet.has(cursor)) return cursor;
+        cursor = parentById.get(cursor) ?? null;
+      }
+      return undefined;
+    };
+    const focusId =
+      resolveNearestVisible(activeId) ??
+      resolveNearestVisible(selectedId) ??
+      visible[0]?.node.id;
+    if (activeId !== null && !visibleSet.has(activeId)) {
+      setActiveId(focusId ?? null);
+    }
     const itemRefs = useRef(new Map<string, HTMLLIElement>());
     const baseId = useId();
 
@@ -75,6 +100,8 @@ export const TreeView = forwardRef<HTMLUListElement, TreeViewProps>(
     };
 
     const handleKeyDown = (event: KeyboardEvent<HTMLUListElement>) => {
+      onKeyDown?.(event);
+      if (event.defaultPrevented) return;
       const index = visible.findIndex(row => row.node.id === focusId);
       const row = visible[index];
       if (!row) return;
@@ -87,12 +114,12 @@ export const TreeView = forwardRef<HTMLUListElement, TreeViewProps>(
         Home: () => moveTo(visible[0]?.node.id),
         End: () => moveTo(visible[visible.length - 1]?.node.id),
         ArrowRight: () => {
-          if (!hasChildren) return;
+          if (!hasChildren || row.node.disabled) return;
           if (isOpen) moveTo(visible[index + 1]?.node.id);
           else setOpen(row.node.id, true);
         },
         ArrowLeft: () => {
-          if (hasChildren && isOpen) setOpen(row.node.id, false);
+          if (hasChildren && isOpen && !row.node.disabled) setOpen(row.node.id, false);
           else moveTo(row.parentId ?? undefined);
         },
         Enter: () => choose(row.node),
@@ -135,6 +162,7 @@ export const TreeView = forwardRef<HTMLUListElement, TreeViewProps>(
               style={{ paddingInlineStart: `calc(${level - 1} * var(--tree-indent) + var(--tree-pad))` }}
               onClick={() => {
                 setActiveId(node.id);
+                if (node.disabled) return;
                 if (hasChildren) setOpen(node.id, !isOpen);
                 choose(node);
               }}

@@ -103,5 +103,9 @@
 @media (prefers-reduced-motion: reduce) {
   .button[data-state='holding'] {
     transform: none;
+
+    .fill {
+      transition-duration: var(--hold-duration, 1200ms) !important;
+    }
   }
 }

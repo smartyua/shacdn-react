@@ -1,13 +1,21 @@
 import {
+  cloneElement,
   createContext,
+  forwardRef,
+  isValidElement,
   useCallback,
   useContext,
+  useEffect,
   useId,
   useMemo,
   useState,
   type HTMLAttributes,
+  type MouseEvent,
+  type ReactElement,
   type ReactNode,
+  type Ref,
 } from 'react';
+import { prefersReducedMotion } from '../../lib/prefersReducedMotion';
 import styles from './Collapsible.module.scss';
 
 type CollapsibleContextValue = {
@@ -70,33 +78,113 @@ export interface CollapsibleTriggerProps extends HTMLAttributes<HTMLButtonElemen
   asChild?: boolean;
 }
 
-export const CollapsibleTrigger = ({ className = '', children, ...props }: CollapsibleTriggerProps) => {
-  const { open, setOpen, contentId } = useCollapsibleContext('CollapsibleTrigger');
-  return (
-    <button
-      type="button"
-      className={`${styles.trigger} ${className}`}
-      aria-expanded={open}
-      aria-controls={contentId}
-      data-state={open ? 'open' : 'closed'}
-      onClick={() => setOpen(!open)}
-      {...props}
-    >
-      {children}
-    </button>
-  );
-};
+const composeCollapsibleRefs =
+  <T,>(...refs: Array<Ref<T> | undefined>) =>
+  (node: T | null) => {
+    refs.forEach(r => {
+      if (typeof r === 'function') r(node);
+      else if (r) (r as { current: T | null }).current = node;
+    });
+  };
+
+export const CollapsibleTrigger = forwardRef<HTMLButtonElement, CollapsibleTriggerProps>(
+  ({ asChild = false, className = '', children, onClick, ...props }, ref) => {
+    const { open, setOpen, contentId } = useCollapsibleContext('CollapsibleTrigger');
+
+    const handleClick = (e: MouseEvent<HTMLButtonElement>) => {
+      onClick?.(e);
+      if (!e.defaultPrevented) {
+        setOpen(!open);
+      }
+    };
+
+    if (asChild && isValidElement(children)) {
+      const child = children as ReactElement<{
+        className?: string;
+        onClick?: (e: MouseEvent<HTMLButtonElement>) => void;
+        ref?: Ref<HTMLButtonElement>;
+      }>;
+      const mergedRef = (node: HTMLButtonElement | null) => {
+        composeCollapsibleRefs(ref, child.props.ref)(node);
+      };
+      // eslint-disable-next-line react-hooks/refs -- asChild ref merge runs on commit, not during render
+      return cloneElement(child, {
+        ...props,
+        ref: mergedRef,
+        className: [child.props.className, className].filter(Boolean).join(' ').trim() || undefined,
+        'aria-expanded': open,
+        'aria-controls': contentId,
+        'data-state': open ? 'open' : 'closed',
+        onClick: (e: MouseEvent<HTMLButtonElement>) => {
+          child.props.onClick?.(e);
+          handleClick(e);
+        },
+      } as Record<string, unknown>);
+    }
+
+    return (
+      <button
+        ref={ref}
+        type="button"
+        className={`${styles.trigger} ${className}`}
+        aria-expanded={open}
+        aria-controls={contentId}
+        data-state={open ? 'open' : 'closed'}
+        {...props}
+        onClick={handleClick}
+      >
+        {children}
+      </button>
+    );
+  }
+);
+
+CollapsibleTrigger.displayName = 'CollapsibleTrigger';
 
 export type CollapsibleContentProps = HTMLAttributes<HTMLDivElement>;
 
 export const CollapsibleContent = ({ className = '', children, ...props }: CollapsibleContentProps) => {
   const { open, contentId } = useCollapsibleContext('CollapsibleContent');
-  if (!open) {
+  const [exiting, setExiting] = useState(false);
+  const [prevOpen, setPrevOpen] = useState(open);
+  const [initialOpen, setInitialOpen] = useState(open);
+
+  if (open !== prevOpen) {
+    setPrevOpen(open);
+    if (!open) {
+      setInitialOpen(false);
+      if (!prefersReducedMotion()) {
+        setExiting(true);
+      }
+    } else {
+      setExiting(false);
+    }
+  }
+
+  useEffect(() => {
+    if (!exiting) return undefined;
+    const timer = window.setTimeout(() => setExiting(false), 180);
+    return () => window.clearTimeout(timer);
+  }, [exiting]);
+
+  if (!open && !exiting) {
     return null;
   }
+
   return (
-    <div id={contentId} role="region" className={`${styles.content} ${className}`} data-state="open" {...props}>
-      {children}
+    <div
+      id={contentId}
+      role="region"
+      className={open ? `${styles.contentWrapper} ${styles.contentOpen}` : styles.contentWrapper}
+      data-state={open ? 'open' : 'closed'}
+      data-initial-open={initialOpen ? 'true' : undefined}
+      aria-hidden={!open ? true : undefined}
+      inert={!open ? true : undefined}
+      {...props}
+    >
+      <div className={styles.contentClip}>
+        <div className={`${styles.content} ${className}`}>{children}</div>
+      </div>
     </div>
   );
 };

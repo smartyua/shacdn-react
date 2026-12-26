@@ -1,6 +1,7 @@
 import {
   forwardRef,
   useMemo,
+  useRef,
   useState,
   type ChangeEvent,
   type InputHTMLAttributes,
@@ -56,18 +57,27 @@ export const NumberField = forwardRef<HTMLInputElement, NumberFieldProps>(
     const [internal, setInternal] = useState<number | null>(defaultValue);
     const current = value === undefined ? internal : value;
     const [draft, setDraft] = useState<string | null>(null);
+    const draftRef = useRef<string | null>(null);
+
+    const setDraftSync = (next: string | null) => {
+      draftRef.current = next;
+      setDraft(next);
+    };
 
     const commit = (next: number | null) => {
       const settled = next === null ? null : clampToStep(next, { min, max, step });
-      setDraft(null);
+      setDraftSync(null);
       if (settled === current) return;
       if (value === undefined) setInternal(settled);
       onValueChange?.(settled);
     };
 
     const nudge = (delta: number) => {
-      const base = current ?? (Number.isFinite(min) ? min : 0);
-      commit(current === null && delta > 0 && Number.isFinite(min) ? min : base + delta);
+      const parsedDraft =
+        draftRef.current !== null ? parseLocaleNumber(draftRef.current, locale) : undefined;
+      const effectiveCurrent = parsedDraft !== undefined ? parsedDraft : current;
+      const base = effectiveCurrent ?? (Number.isFinite(min) ? min : 0);
+      commit(effectiveCurrent === null && delta > 0 && Number.isFinite(min) ? min : base + delta);
     };
 
     const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -80,7 +90,8 @@ export const NumberField = forwardRef<HTMLInputElement, NumberFieldProps>(
         PageDown: () => nudge(-step * largeStep),
         Home: () => Number.isFinite(min) && commit(min),
         End: () => Number.isFinite(max) && commit(max),
-        Enter: () => draft !== null && commit(parseLocaleNumber(draft, locale)),
+        Enter: () =>
+          draftRef.current !== null && commit(parseLocaleNumber(draftRef.current, locale)),
       };
       const action = actions[event.key];
       if (!action) return;
@@ -121,11 +132,13 @@ export const NumberField = forwardRef<HTMLInputElement, NumberFieldProps>(
           aria-valuemin={Number.isFinite(min) ? min : undefined}
           aria-valuemax={Number.isFinite(max) ? max : undefined}
           aria-valuetext={current === null ? undefined : formatter.format(current)}
-          onChange={(event: ChangeEvent<HTMLInputElement>) => setDraft(event.target.value)}
+          onChange={(event: ChangeEvent<HTMLInputElement>) => setDraftSync(event.target.value)}
           onKeyDown={handleKeyDown}
           onBlur={event => {
             onBlur?.(event);
-            if (draft !== null) commit(parseLocaleNumber(draft, locale));
+            if (draftRef.current !== null) {
+              commit(parseLocaleNumber(draftRef.current, locale));
+            }
           }}
           {...props}
         />

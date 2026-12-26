@@ -2,6 +2,7 @@ import {
   Children,
   createContext,
   isValidElement,
+  memo,
   useCallback,
   useContext,
   useEffect,
@@ -13,6 +14,7 @@ import {
   type HTMLAttributes,
   type KeyboardEvent,
   type ReactNode,
+  type RefObject,
 } from 'react';
 import {
   FloatingPortal,
@@ -31,15 +33,13 @@ interface SelectContextValue {
   disabled: boolean;
   labels: Map<string, ReactNode>;
   values: string[];
-  activeValue: string | undefined;
   setActiveValue: (value: string | undefined) => void;
-  // Kept as an element in state rather than a ref so the context stays render-safe.
-  triggerElement: HTMLButtonElement | null;
-  setTriggerElement: (element: HTMLButtonElement | null) => void;
+  triggerRef: RefObject<HTMLButtonElement | null>;
   optionId: (value: string) => string;
 }
 
 const SelectContext = createContext<SelectContextValue | undefined>(undefined);
+const SelectActiveContext = createContext<string | undefined>(undefined);
 
 const useSelectContext = (component: string): SelectContextValue => {
   const context = useContext(SelectContext);
@@ -119,34 +119,50 @@ export const Select = ({
 
   const [internal, setInternal] = useState<string | undefined>(defaultValue);
   const [open, setOpenState] = useState(false);
-  const [activeValue, setActiveValue] = useState<string | undefined>(undefined);
-  const [triggerElement, setTriggerElement] = useState<HTMLButtonElement | null>(null);
+  const [activeValue, setActiveValueState] = useState<string | undefined>(undefined);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+
+  if (disabled && open) {
+    setOpenState(false);
+  }
+
+  const setActiveValue = useCallback((next: string | undefined) => {
+    setActiveValueState(prev => (prev === next ? prev : next));
+  }, []);
 
   const value = valueControlled ?? internal;
 
-  const { labels, values } = useMemo(() => {
+  const { labels, valuesKey } = useMemo(() => {
     const map = new Map<string, ReactNode>();
     collectItems(children, map);
     const disabledValues = new Set<string>();
     collectDisabledValues(children, disabledValues);
+    const enabled = [...map.keys()].filter(v => !disabledValues.has(v));
     return {
       labels: map,
-      values: [...map.keys()].filter(v => !disabledValues.has(v)),
+      valuesKey: enabled.join('\u0000'),
     };
   }, [children]);
 
+  const values = useMemo(
+    () => (valuesKey.length > 0 ? valuesKey.split('\u0000') : []),
+    [valuesKey]
+  );
+
   const setOpen = useCallback(
     (next: boolean) => {
-      if (disabled) {
+      if (disabled && next) {
         return;
       }
       setOpenState(next);
       if (!next) {
         setActiveValue(undefined);
-        triggerElement?.focus();
+        if (!disabled) {
+          triggerRef.current?.focus();
+        }
       }
     },
-    [disabled, triggerElement]
+    [disabled, setActiveValue]
   );
 
   const select = useCallback(
@@ -173,10 +189,8 @@ export const Select = ({
       disabled,
       labels,
       values,
-      activeValue,
       setActiveValue,
-      triggerElement,
-      setTriggerElement,
+      triggerRef,
       optionId,
     }),
     [
@@ -189,20 +203,21 @@ export const Select = ({
       disabled,
       labels,
       values,
-      activeValue,
-      triggerElement,
+      setActiveValue,
       optionId,
     ]
   );
 
   return (
     <SelectContext.Provider value={context}>
-      <div className={`${styles.root} ${className}`} data-slot="select">
-        {children}
-        {name !== undefined && (
-          <input type="hidden" name={name} value={value ?? ''} required={required} />
-        )}
-      </div>
+      <SelectActiveContext.Provider value={activeValue}>
+        <div className={`${styles.root} ${className}`} data-slot="select">
+          {children}
+          {name !== undefined && (
+            <input type="hidden" name={name} value={value ?? ''} required={required} />
+          )}
+        </div>
+      </SelectActiveContext.Provider>
     </SelectContext.Provider>
   );
 };
@@ -220,7 +235,7 @@ export const SelectTrigger = ({
   onClick,
   ...props
 }: SelectTriggerProps) => {
-  const { setTriggerElement, open, listboxId, disabled, value, values, setActiveValue, setOpen } =
+  const { triggerRef, open, listboxId, disabled, value, values, setActiveValue, setOpen } =
     useSelectContext('SelectTrigger');
 
   const handleKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
@@ -238,7 +253,7 @@ export const SelectTrigger = ({
 
   return (
     <button
-      ref={setTriggerElement}
+      ref={triggerRef}
       type="button"
       role="combobox"
       aria-expanded={open}
@@ -313,11 +328,11 @@ export const SelectContent = ({
   ...props
 }: SelectContentProps) => {
   const ctx = useSelectContext('SelectContent');
+  const activeValue = useContext(SelectActiveContext);
   const contentRef = useRef<HTMLDivElement>(null);
-  const anchorRef = useMemo(() => ({ current: ctx.triggerElement }), [ctx.triggerElement]);
 
   const { style, floatingProps, isPositioned } = useFloatingPosition({
-    anchorRef,
+    anchorRef: ctx.triggerRef,
     floatingRef: contentRef,
     open: ctx.open,
     side,
@@ -330,7 +345,7 @@ export const SelectContent = ({
     open: ctx.open,
     onDismiss: () => ctx.setOpen(false),
     contentRef,
-    excludeRefs: [anchorRef],
+    excludeRefs: [ctx.triggerRef],
     dismissOnEscape: true,
     dismissOnOutsidePointer: true,
   });
@@ -353,7 +368,7 @@ export const SelectContent = ({
     if (values.length === 0) {
       return;
     }
-    const current = ctx.activeValue === undefined ? -1 : values.indexOf(ctx.activeValue);
+    const current = activeValue === undefined ? -1 : values.indexOf(activeValue);
     const next = current === -1 ? (delta > 0 ? 0 : values.length - 1) : current + delta;
     ctx.setActiveValue(values[Math.min(Math.max(next, 0), values.length - 1)]);
   };
@@ -379,8 +394,8 @@ export const SelectContent = ({
       case 'Enter':
       case ' ':
         event.preventDefault();
-        if (ctx.activeValue !== undefined) {
-          ctx.select(ctx.activeValue);
+        if (activeValue !== undefined && ctx.values.includes(activeValue)) {
+          ctx.select(activeValue);
         }
         break;
       case 'Tab':
@@ -398,7 +413,7 @@ export const SelectContent = ({
         id={ctx.listboxId}
         role="listbox"
         tabIndex={-1}
-        aria-activedescendant={ctx.activeValue ? ctx.optionId(ctx.activeValue) : undefined}
+        aria-activedescendant={activeValue ? ctx.optionId(activeValue) : undefined}
         data-slot="select-content"
         className={`${styles.content} ${className}`}
         style={style}
@@ -417,59 +432,58 @@ export interface SelectItemProps extends Omit<HTMLAttributes<HTMLDivElement>, 'o
   disabled?: boolean;
 }
 
-export const SelectItem = ({
-  value,
-  disabled = false,
-  children,
-  className = '',
-  ...props
-}: SelectItemProps) => {
-  const ctx = useSelectContext('SelectItem');
-  const selected = ctx.value === value;
-  const active = ctx.activeValue === value;
+export const SelectItem = memo(
+  ({ value, disabled = false, children, className = '', ...props }: SelectItemProps) => {
+    const ctx = useSelectContext('SelectItem');
+    const activeValue = useContext(SelectActiveContext);
+    const selected = ctx.value === value;
+    const active = activeValue === value;
 
-  return (
-    <div
-      id={ctx.optionId(value)}
-      role="option"
-      aria-selected={selected}
-      aria-disabled={disabled || undefined}
-      data-slot="select-item"
-      data-state={selected ? 'checked' : 'unchecked'}
-      className={`${styles.item} ${active ? styles.itemActive : ''} ${className}`}
-      onPointerDown={event => {
-        event.preventDefault();
-        if (!disabled) {
-          ctx.select(value);
-        }
-      }}
-      onPointerMove={() => {
-        if (!disabled) {
-          ctx.setActiveValue(value);
-        }
-      }}
-      {...props}
-    >
-      <span className={styles.itemIndicator} aria-hidden="true">
-        {selected && (
-          <svg
-            width="16"
-            height="16"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <polyline points="20 6 9 17 4 12" />
-          </svg>
-        )}
-      </span>
-      <span className={styles.itemLabel}>{children}</span>
-    </div>
-  );
-};
+    return (
+      <div
+        id={ctx.optionId(value)}
+        role="option"
+        aria-selected={selected}
+        aria-disabled={disabled || undefined}
+        data-slot="select-item"
+        data-state={selected ? 'checked' : 'unchecked'}
+        className={`${styles.item} ${active ? styles.itemActive : ''} ${className}`}
+        onPointerDown={event => {
+          event.preventDefault();
+          if (!disabled) {
+            ctx.select(value);
+          }
+        }}
+        onPointerMove={() => {
+          if (!disabled && activeValue !== value) {
+            ctx.setActiveValue(value);
+          }
+        }}
+        {...props}
+      >
+        <span className={styles.itemIndicator} aria-hidden="true">
+          {selected && (
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <polyline points="20 6 9 17 4 12" />
+            </svg>
+          )}
+        </span>
+        <span className={styles.itemLabel}>{children}</span>
+      </div>
+    );
+  }
+);
+
+SelectItem.displayName = 'SelectItem';
 
 export type SelectGroupProps = HTMLAttributes<HTMLDivElement>;
 

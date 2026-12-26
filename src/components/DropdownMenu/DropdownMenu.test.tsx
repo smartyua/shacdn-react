@@ -60,6 +60,12 @@ describe('DropdownMenu', () => {
     const { container } = renderMenu();
     expect(await axe(container)).toHaveNoViolations();
   });
+
+  it('preserves child Button classes without injecting dropdownMenuTrigger chrome when asChild is set', () => {
+    renderMenu();
+    const button = screen.getByRole('button', { name: 'Open menu' });
+    expect(button.className).not.toMatch(/dropdownMenuTrigger/);
+  });
 });
 
 describe('DropdownMenu compound items', () => {

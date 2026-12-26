@@ -30,12 +30,13 @@
   padding: $spacing-sm $spacing-md;
   border: $border-width solid $border;
   border-radius: $radius-md;
-  background: $background;
+  background: $card;
   color: $foreground;
   font-family: $font-sans;
   font-size: $font-size-sm;
   text-align: left;
   cursor: pointer;
+  transition: background-color $transition-fast, border-color $transition-fast;
 
   &:hover {
     background: $accent;
@@ -48,9 +49,13 @@
   }
 
   &[aria-checked='true'] {
-    border-color: $ring;
-    background: $accent;
-    color: $accent-foreground;
+    border-color: $primary;
+    background: alpha($primary, 6%);
+    color: $foreground;
+
+    :global(:root[data-theme*='dark']) & {
+      background: alpha($primary, 10%);
+    }
   }
 }
 

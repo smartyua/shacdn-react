@@ -4,6 +4,7 @@ import {
   useCallback,
   useContext,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -17,7 +18,7 @@ import {
 import { Check, ChevronDown, X } from 'lucide-react';
 import {
   FloatingPortal,
-  composeRefs,
+  useComposedRefs,
   useDismissLayer,
   useFloatingPosition,
 } from '../Floating/Floating';
@@ -46,7 +47,9 @@ type ComboboxContextValue<T> = {
   inputValue: string;
   setInputValue: (value: string) => void;
   filtered: readonly T[];
-  activeIndex: number;
+  getItemIndex: (item: T) => number;
+  setItemDisabled: (index: number, isDisabled: boolean) => void;
+  isIndexDisabled: (index: number) => boolean;
   setActiveIndex: (index: number) => void;
   itemToStringLabel: (item: T) => string;
   optionId: (index: number) => string;
@@ -57,6 +60,7 @@ type ComboboxContextValue<T> = {
 };
 
 const ComboboxContext = createContext<ComboboxContextValue<unknown> | null>(null);
+const ComboboxActiveIndexContext = createContext<number>(-1);
 
 const useCombobox = <T,>(part: string): ComboboxContextValue<T> => {
   const ctx = useContext(ComboboxContext);
@@ -83,7 +87,7 @@ const defaultItemToStringLabel = <T,>(item: T): string => {
 };
 
 export interface ComboboxCompoundProps<T> {
-  items: readonly T[];
+  items?: readonly T[];
   children: ReactNode;
   value?: T | null;
   defaultValue?: T | null;
@@ -123,8 +127,10 @@ export type ComboboxProps<T = string> = ComboboxCompoundProps<T> | ComboboxLegac
 const isLegacyProps = <T,>(props: ComboboxProps<T>): props is ComboboxLegacyProps =>
   Array.isArray((props as ComboboxLegacyProps).options);
 
+const EMPTY_ITEMS: readonly never[] = [];
+
 const ComboboxRoot = <T,>({
-  items,
+  items = EMPTY_ITEMS,
   children,
   value: valueControlled,
   defaultValue = null,
@@ -153,8 +159,31 @@ const ComboboxRoot = <T,>({
   const [internalValue, setInternalValue] = useState<T | null>(defaultValue);
   const [internalInput, setInternalInput] = useState('');
   const [open, setOpenState] = useState(false);
-  const [activeIndex, setActiveIndex] = useState(-1);
+  const [activeIndex, setActiveIndexState] = useState(-1);
   const [queryDirty, setQueryDirty] = useState(false);
+  const disabledIndicesRef = useRef<Set<number>>(new Set());
+
+  if (disabled && open) {
+    setOpenState(false);
+  }
+
+  const setItemDisabled = useCallback((index: number, isDisabled: boolean) => {
+    if (index < 0) return;
+    if (isDisabled) {
+      disabledIndicesRef.current.add(index);
+    } else {
+      disabledIndicesRef.current.delete(index);
+    }
+  }, []);
+
+  const isIndexDisabled = useCallback(
+    (index: number) => disabledIndicesRef.current.has(index),
+    []
+  );
+
+  const setActiveIndex = useCallback((next: number) => {
+    setActiveIndexState(prev => (prev === next ? prev : next));
+  }, []);
 
   const selected = valueControlled !== undefined ? valueControlled : internalValue;
   const selectedLabel = selected != null ? itemToStringLabel(selected) : '';
@@ -189,6 +218,36 @@ const ComboboxRoot = <T,>({
     return items.filter(item => itemToStringLabel(item).toLowerCase().includes(q));
   }, [items, inputValue, itemToStringLabel, queryDirty]);
 
+  const { indexByRef, indexByLabel, labelCounts } = useMemo(() => {
+    const byRef = new Map<T, number>();
+    const byLabel = new Map<string, number>();
+    const counts = new Map<string, number>();
+    filtered.forEach((item, idx) => {
+      if (!byRef.has(item)) byRef.set(item, idx);
+      const label = itemToStringLabel(item);
+      counts.set(label, (counts.get(label) ?? 0) + 1);
+      if (!byLabel.has(label)) byLabel.set(label, idx);
+    });
+    for (const item of items) {
+      const label = itemToStringLabel(item);
+      if (!counts.has(label)) {
+        counts.set(label, 1);
+      }
+    }
+    return { indexByRef: byRef, indexByLabel: byLabel, labelCounts: counts };
+  }, [filtered, items, itemToStringLabel]);
+
+  const getItemIndex = useCallback(
+    (item: T): number => {
+      const direct = indexByRef.get(item);
+      if (direct !== undefined) return direct;
+      const label = itemToStringLabel(item);
+      if ((labelCounts.get(label) ?? 0) > 1) return -1;
+      return indexByLabel.get(label) ?? -1;
+    },
+    [indexByRef, indexByLabel, labelCounts, itemToStringLabel]
+  );
+
   const anchorRef = useRef<HTMLElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const contentRef = useRef<HTMLDivElement | null>(null);
@@ -201,14 +260,18 @@ const ComboboxRoot = <T,>({
       if (selected === item) {
         return true;
       }
-      return itemToStringLabel(selected) === itemToStringLabel(item);
+      const label = itemToStringLabel(item);
+      if ((labelCounts.get(label) ?? 0) > 1) {
+        return false;
+      }
+      return itemToStringLabel(selected) === label;
     },
-    [selected, itemToStringLabel]
+    [selected, itemToStringLabel, labelCounts]
   );
 
   const setOpen = useCallback(
     (next: boolean) => {
-      if (disabled) {
+      if (disabled && next) {
         return;
       }
       setOpenState(next);
@@ -245,6 +308,7 @@ const ComboboxRoot = <T,>({
       items,
       itemToStringLabel,
       selected,
+      setActiveIndex,
     ]
   );
 
@@ -264,7 +328,7 @@ const ComboboxRoot = <T,>({
       setActiveIndex(-1);
       inputRef.current?.focus();
     },
-    [valueControlled, onValueChange, itemToStringLabel, inputValueControlled, onInputValueChange]
+    [valueControlled, onValueChange, itemToStringLabel, inputValueControlled, onInputValueChange, setActiveIndex]
   );
 
   const optionId = useCallback((index: number) => `${id}-option-${index}`, [id]);
@@ -294,7 +358,9 @@ const ComboboxRoot = <T,>({
       inputValue,
       setInputValue,
       filtered,
-      activeIndex,
+      getItemIndex,
+      setItemDisabled,
+      isIndexDisabled,
       setActiveIndex,
       itemToStringLabel,
       optionId,
@@ -318,7 +384,10 @@ const ComboboxRoot = <T,>({
       inputValue,
       setInputValue,
       filtered,
-      activeIndex,
+      getItemIndex,
+      setItemDisabled,
+      isIndexDisabled,
+      setActiveIndex,
       itemToStringLabel,
       optionId,
       isSelected,
@@ -327,19 +396,23 @@ const ComboboxRoot = <T,>({
 
   return (
     <ComboboxContext.Provider value={context as ComboboxContextValue<unknown>}>
-      <div className={`${styles.root} ${className}`} data-slot="combobox" id={id}>
-        {children}
-        {name !== undefined && (
-          <input
-            type="hidden"
-            name={name}
-            value={selected != null ? itemToStringLabel(selected) : ''}
-          />
-        )}
-      </div>
+      <ComboboxActiveIndexContext.Provider value={activeIndex}>
+        <div className={`${styles.root} ${className}`} data-slot="combobox" id={id}>
+          {children}
+          {name !== undefined && (
+            <input
+              type="hidden"
+              name={name}
+              value={selected != null ? itemToStringLabel(selected) : ''}
+            />
+          )}
+        </div>
+      </ComboboxActiveIndexContext.Provider>
     </ComboboxContext.Provider>
   );
 };
+
+const legacyOptionToLabel = (item: ComboboxOption): string => item.label;
 
 const LegacyCombobox = ({
   options,
@@ -356,13 +429,26 @@ const LegacyCombobox = ({
   className,
   id,
 }: ComboboxLegacyProps) => {
-  const handleValueChange = (item: ComboboxOption | null) => {
-    onValueChange?.(item?.value ?? '');
-  };
+  const handleValueChange = useCallback(
+    (item: ComboboxOption | null) => {
+      onValueChange?.(item?.value ?? '');
+    },
+    [onValueChange]
+  );
+
+  const controlledOption = useMemo(
+    () => (valueControlled !== undefined ? (options.find(o => o.value === valueControlled) ?? null) : undefined),
+    [options, valueControlled]
+  );
+
+  const initialOption = useMemo(
+    () => options.find(o => o.value === defaultValue) ?? null,
+    [options, defaultValue]
+  );
 
   const shared = {
     items: options,
-    itemToStringLabel: (item: ComboboxOption) => item.label,
+    itemToStringLabel: legacyOptionToLabel,
     onValueChange: handleValueChange,
     size,
     variant,
@@ -389,11 +475,11 @@ const LegacyCombobox = ({
     </>
   );
 
-  if (valueControlled !== undefined) {
+  if (controlledOption !== undefined) {
     return (
       <ComboboxRoot
         {...shared}
-        value={options.find(o => o.value === valueControlled) ?? null}
+        value={controlledOption}
       >
         {children}
       </ComboboxRoot>
@@ -403,7 +489,7 @@ const LegacyCombobox = ({
   return (
     <ComboboxRoot
       {...shared}
-      defaultValue={options.find(o => o.value === defaultValue) ?? null}
+      defaultValue={initialOption}
     >
       {children}
     </ComboboxRoot>
@@ -453,21 +539,31 @@ export const ComboboxInput = forwardRef<HTMLInputElement, ComboboxInputProps>(
       inputValue,
       setInputValue,
       filtered,
-      activeIndex,
+      isIndexDisabled,
       setActiveIndex,
       listboxId,
       optionId,
       anchorRef,
       inputRef,
     } = useCombobox<unknown>('ComboboxInput');
+    const activeIndex = useContext(ComboboxActiveIndexContext);
+    const composedInputRef = useComposedRefs(ref, inputRef);
 
     const disabled = disabledProp ?? rootDisabled;
+    const findNextEnabled = (start: number, step: 1 | -1): number => {
+      const len = filtered.length;
+      if (len === 0) return -1;
+      for (let offset = 0; offset < len; offset += 1) {
+        const candidate = (((start + offset * step) % len) + len) % len;
+        if (!isIndexDisabled(candidate)) return candidate;
+      }
+      return -1;
+    };
+
     const resolvedActive =
-      activeIndex >= 0 && activeIndex < filtered.length
+      activeIndex >= 0 && activeIndex < filtered.length && !isIndexDisabled(activeIndex)
         ? activeIndex
-        : filtered.length > 0
-          ? 0
-          : -1;
+        : findNextEnabled(0, 1);
     const activeOptionId =
       open && resolvedActive >= 0 ? optionId(resolvedActive) : undefined;
     const showClear = clearable && selected != null && !disabled;
@@ -475,6 +571,11 @@ export const ComboboxInput = forwardRef<HTMLInputElement, ComboboxInputProps>(
     const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
       onKeyDown?.(e);
       if (e.defaultPrevented) {
+        return;
+      }
+
+      if (e.key === 'Tab' && open) {
+        setOpen(false);
         return;
       }
 
@@ -490,25 +591,32 @@ export const ComboboxInput = forwardRef<HTMLInputElement, ComboboxInputProps>(
           setOpen(true);
           return;
         }
-        if (filtered.length > 0) {
-          setActiveIndex(
-            resolvedActive < 0 ? 0 : (resolvedActive + 1) % filtered.length
-          );
+        const next = findNextEnabled(resolvedActive < 0 ? 0 : resolvedActive + 1, 1);
+        if (next >= 0) {
+          setActiveIndex(next);
         }
         return;
       }
 
       if (e.key === 'ArrowUp' && open) {
         e.preventDefault();
-        if (filtered.length > 0) {
-          setActiveIndex(
-            resolvedActive <= 0 ? filtered.length - 1 : resolvedActive - 1
-          );
+        const next = findNextEnabled(
+          resolvedActive <= 0 ? filtered.length - 1 : resolvedActive - 1,
+          -1
+        );
+        if (next >= 0) {
+          setActiveIndex(next);
         }
         return;
       }
 
-      if (e.key === 'Enter' && open && resolvedActive >= 0 && filtered[resolvedActive] !== undefined) {
+      if (
+        e.key === 'Enter' &&
+        open &&
+        resolvedActive >= 0 &&
+        !isIndexDisabled(resolvedActive) &&
+        filtered[resolvedActive] !== undefined
+      ) {
         e.preventDefault();
         select(filtered[resolvedActive]);
       }
@@ -520,9 +628,7 @@ export const ComboboxInput = forwardRef<HTMLInputElement, ComboboxInputProps>(
 
     return (
       <div
-        ref={node => {
-          anchorRef.current = node;
-        }}
+        ref={anchorRef as RefObject<HTMLDivElement>}
         className={`${styles.inputFrame} ${sizeClass} ${variantClass} ${className}`}
         data-slot="combobox-input-group"
         data-disabled={disabled || undefined}
@@ -534,7 +640,7 @@ export const ComboboxInput = forwardRef<HTMLInputElement, ComboboxInputProps>(
           </span>
         )}
         <input
-          ref={composeRefs(ref, inputRef)}
+          ref={composedInputRef}
           role="combobox"
           aria-expanded={open}
           aria-autocomplete="list"
@@ -736,20 +842,27 @@ export const ComboboxItem = <T,>({
   ...props
 }: ComboboxItemProps<T>) => {
   const {
-    filtered,
-    activeIndex,
+    getItemIndex,
+    setItemDisabled,
     setActiveIndex,
     select,
     isSelected,
     optionId,
     itemToStringLabel,
   } = useCombobox<T>('ComboboxItem');
+  const activeIndex = useContext(ComboboxActiveIndexContext);
 
-  const index = filtered.findIndex(
-    item => item === value || itemToStringLabel(item) === itemToStringLabel(value)
-  );
+  const index = getItemIndex(value);
   const active = index >= 0 && index === activeIndex;
   const selected = isSelected(value);
+
+  useLayoutEffect(() => {
+    if (index < 0) return undefined;
+    setItemDisabled(index, Boolean(disabled));
+    return () => {
+      setItemDisabled(index, false);
+    };
+  }, [index, disabled, setItemDisabled]);
 
   return (
     <button
@@ -762,7 +875,7 @@ export const ComboboxItem = <T,>({
       data-active={active || undefined}
       className={`${styles.item} ${active ? styles.itemActive : ''} ${className}`}
       onMouseEnter={() => {
-        if (index >= 0 && !disabled) {
+        if (index >= 0 && !disabled && activeIndex !== index) {
           setActiveIndex(index);
         }
       }}

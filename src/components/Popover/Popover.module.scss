@@ -17,74 +17,23 @@
   border: $border-width solid $border;
   background: $popover;
   color: $popover-foreground;
-  animation: popIn $content-enter;
+  box-shadow: $shadow-floating;
+  transform-origin: var(--floating-transform-origin, center);
+  animation: shacdn-floating-enter $content-enter;
 }
 
 .content[data-side='top'] {
-  animation-name: popInTop;
+  animation-name: shacdn-floating-enter-top;
 }
 
 .content[data-side='bottom'] {
-  animation-name: popInBottom;
+  animation-name: shacdn-floating-enter-bottom;
 }
 
 .content[data-side='left'] {
-  animation-name: popInLeft;
+  animation-name: shacdn-floating-enter-left;
 }
 
 .content[data-side='right'] {
-  animation-name: popInRight;
-}
-
-@keyframes popInBottom {
-  from {
-    opacity: 0;
-    transform: translateY(-4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes popInTop {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes popInLeft {
-  from {
-    opacity: 0;
-    transform: translateX(4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
-}
-
-@keyframes popInRight {
-  from {
-    opacity: 0;
-    transform: translateX(-4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
-}
-
-@keyframes popIn {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
+  animation-name: shacdn-floating-enter-right;
 }

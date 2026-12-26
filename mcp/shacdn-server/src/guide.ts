@@ -7,6 +7,7 @@ import {
 } from './catalog.js';
 import { consumerCopyPaths, consumerImportPath } from './lib/paths.js';
 import { getProvidersForComponents, resolveDependencyTree } from './lib/deps.js';
+import { buildCompositionPlan, formatComponentContracts } from './lib/contract.js';
 import { listComponentFolders, readComponentFiles, readDesignSystemFile, readScreenPattern } from './lib/fs.js';
 
 export const buildIntegrationGuide = (options?: {
@@ -123,6 +124,7 @@ npm run build
 \`\`\`
 
 ## Docs in shacdn repo
+- \`docs/AI_AGENT_GUIDE.md\` — canonical AI agent workflow, composition & visual rules
 - \`docs/INTEGRATION_GUIDE.md\` — full consumer setup
 - \`docs/STYLE_GUIDE.md\` — tokens & patterns
 - \`docs/COMPONENTS_AI_REFERENCE.md\` — task → component matrix
@@ -217,4 +219,10 @@ ${Object.entries(files)
 ${bundle}`;
 };
 
-export { SCREEN_PATTERNS, NPM_DEPENDENCIES, readDesignSystemFile };
+export {
+  SCREEN_PATTERNS,
+  NPM_DEPENDENCIES,
+  readDesignSystemFile,
+  formatComponentContracts,
+  buildCompositionPlan,
+};

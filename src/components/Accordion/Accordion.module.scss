@@ -4,10 +4,6 @@
   display: flex;
   flex-direction: column;
   width: 100%;
-  border-radius: $radius-lg;
-  border: $border-width solid $border;
-  background: $card;
-  overflow: hidden;
 }
 
 .item {
@@ -23,7 +19,8 @@
   width: 100%;
   justify-content: space-between;
   align-items: center;
-  padding: $spacing-md;
+  gap: $spacing-md;
+  padding: $spacing-md 0;
   font-size: $font-size-sm;
   font-family: $font-sans;
   font-weight: 500;
@@ -32,10 +29,11 @@
   border: none;
   cursor: pointer;
   text-align: left;
-  transition: background-color $transition-fast;
+  transition: color $transition-fast;
 
-  &:hover {
-    background: $accent;
+  &:hover .triggerLabel {
+    text-decoration: underline;
+    text-underline-offset: $spacing-xs;
   }
 
   &:focus-visible {
@@ -57,7 +55,7 @@
 
 .chevron {
   flex-shrink: 0;
-  transition: transform $transition-fast;
+  transition: transform $transition-base;
   color: $muted-foreground;
 }
 
@@ -66,6 +64,7 @@
 }
 
 .content {
-  padding: 0 $spacing-md $spacing-md;
-  color: $foreground;
+  padding: 0 0 $spacing-md;
+  color: $muted-foreground;
+  line-height: 1.55;
 }

@@ -2,7 +2,9 @@ import {
   createContext,
   useCallback,
   useContext,
+  useLayoutEffect,
   useMemo,
+  useRef,
   useState,
   type ButtonHTMLAttributes,
   type HTMLAttributes,
@@ -39,16 +41,19 @@ export interface AccordionProps extends HTMLAttributes<HTMLDivElement> {
   children: ReactNode;
 }
 
-export const Accordion = ({
-  type = 'single',
-  value: valueControlled,
-  defaultValue,
-  onValueChange,
-  collapsible = true,
-  className = '',
-  children,
-  ...props
-}: AccordionProps) => {
+export const Accordion = (rawProps: AccordionProps) => {
+  const isControlled = Object.prototype.hasOwnProperty.call(rawProps, 'value');
+  const {
+    type = 'single',
+    value: valueControlled,
+    defaultValue,
+    onValueChange,
+    collapsible = true,
+    className = '',
+    children,
+    ...props
+  } = rawProps;
+
   const [internal, setInternal] = useState<string | string[] | undefined>(() => {
     if (type === 'multiple') {
       if (Array.isArray(defaultValue)) return defaultValue;
@@ -58,12 +63,20 @@ export const Accordion = ({
     return typeof defaultValue === 'string' ? defaultValue : undefined;
   });
 
-  const value = valueControlled ?? internal;
+  const value = isControlled ? valueControlled : internal;
+  const valueRef = useRef(value);
+  const onValueChangeRef = useRef(onValueChange);
+
+  useLayoutEffect(() => {
+    valueRef.current = value;
+    onValueChangeRef.current = onValueChange;
+  }, [value, onValueChange]);
 
   const onItemOpen = useCallback(
     (itemValue: string, nextOpen: boolean) => {
+      const currentVal = valueRef.current;
       if (type === 'single') {
-        const current = typeof value === 'string' ? value : undefined;
+        const current = typeof currentVal === 'string' ? currentVal : undefined;
         let next: string | undefined;
         if (nextOpen) {
           next = itemValue;
@@ -72,25 +85,31 @@ export const Accordion = ({
         } else {
           next = current;
         }
-        if (valueControlled === undefined) {
+        if (!isControlled) {
+          valueRef.current = next;
           setInternal(next);
         }
-        onValueChange?.(next);
+        onValueChangeRef.current?.(next);
         return;
       }
 
-      const list = Array.isArray(value) ? [...value] : typeof value === 'string' ? [value] : [];
+      const list = Array.isArray(currentVal)
+        ? [...currentVal]
+        : typeof currentVal === 'string'
+          ? [currentVal]
+          : [];
       const nextList = nextOpen
         ? list.includes(itemValue)
           ? list
           : [...list, itemValue]
         : list.filter(v => v !== itemValue);
-      if (valueControlled === undefined) {
+      if (!isControlled) {
+        valueRef.current = nextList;
         setInternal(nextList);
       }
-      onValueChange?.(nextList);
+      onValueChangeRef.current?.(nextList);
     },
-    [type, value, valueControlled, collapsible, onValueChange]
+    [type, isControlled, collapsible]
   );
 
   const ctx = useMemo(() => ({ type, value, onItemOpen }), [type, value, onItemOpen]);
@@ -109,18 +128,24 @@ export interface AccordionItemProps extends HTMLAttributes<HTMLDivElement> {
 }
 
 export const AccordionItem = ({ value: itemValue, className = '', children, ...props }: AccordionItemProps) => {
-  const accordion = useAccordionContext('AccordionItem');
+  const { type, value, onItemOpen } = useAccordionContext('AccordionItem');
 
   const open =
-    accordion.type === 'single'
-      ? accordion.value === itemValue
-      : Array.isArray(accordion.value) && accordion.value.includes(itemValue);
+    type === 'single'
+      ? value === itemValue
+      : Array.isArray(value) && value.includes(itemValue);
+
+  const itemCtx = useMemo(() => ({ value: itemValue }), [itemValue]);
+  const handleOpenChange = useCallback(
+    (next: boolean) => onItemOpen(itemValue, next),
+    [onItemOpen, itemValue]
+  );
 
   return (
-    <ItemContext.Provider value={{ value: itemValue }}>
+    <ItemContext.Provider value={itemCtx}>
       <Collapsible
         open={open}
-        onOpenChange={next => accordion.onItemOpen(itemValue, next)}
+        onOpenChange={handleOpenChange}
         className={`${styles.item} ${className}`}
         {...props}
       >

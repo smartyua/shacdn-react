@@ -24,6 +24,7 @@ import styles from './HoverCard.module.scss';
 type HoverCtx = {
   open: boolean;
   setOpen: (v: boolean) => void;
+  dismiss: () => void;
   triggerRef: RefObject<HTMLElement | null>;
   scheduleOpen: () => void;
   scheduleClose: () => void;
@@ -43,22 +44,44 @@ const DEFAULT_OPEN = 700;
 const DEFAULT_CLOSE = 300;
 
 export interface HoverCardProps extends HTMLAttributes<HTMLDivElement> {
+  open?: boolean;
+  defaultOpen?: boolean;
+  onOpenChange?: (open: boolean) => void;
   openDelay?: number;
   closeDelay?: number;
   children: ReactNode;
 }
 
 export const HoverCard = ({
+  open: openControlled,
+  defaultOpen = false,
+  onOpenChange,
   className = '',
   openDelay = DEFAULT_OPEN,
   closeDelay = DEFAULT_CLOSE,
   children,
   ...props
 }: HoverCardProps) => {
-  const [open, setOpen] = useState(false);
+  const [internalOpen, setInternalOpen] = useState(defaultOpen);
+  const open = openControlled ?? internalOpen;
+  const openRef = useRef(open);
   const triggerRef = useRef<HTMLElement | null>(null);
   const openTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    openRef.current = open;
+  }, [open]);
+
+  const setOpen = useCallback(
+    (next: boolean) => {
+      if (openControlled === undefined) {
+        setInternalOpen(next);
+      }
+      onOpenChange?.(next);
+    },
+    [openControlled, onOpenChange]
+  );
 
   const clearOpen = useCallback(() => {
     if (openTimer.current) {
@@ -74,11 +97,18 @@ export const HoverCard = ({
     }
   }, []);
 
+  const dismiss = useCallback(() => {
+    clearOpen();
+    clearClose();
+    setOpen(false);
+  }, [clearOpen, clearClose, setOpen]);
+
   const scheduleOpen = useCallback(() => {
     clearClose();
     clearOpen();
+    if (openRef.current) return;
     openTimer.current = setTimeout(() => setOpen(true), openDelay);
-  }, [clearClose, clearOpen, openDelay]);
+  }, [clearClose, clearOpen, openDelay, setOpen]);
 
   const scheduleClose = useCallback(() => {
     clearOpen();
@@ -86,7 +116,7 @@ export const HoverCard = ({
       clearTimeout(closeTimer.current);
     }
     closeTimer.current = setTimeout(() => setOpen(false), closeDelay);
-  }, [clearOpen, closeDelay]);
+  }, [clearOpen, closeDelay, setOpen]);
 
   useEffect(
     () => () => {
@@ -97,8 +127,8 @@ export const HoverCard = ({
   );
 
   const value = useMemo(
-    () => ({ open, setOpen, triggerRef, scheduleOpen, scheduleClose }),
-    [open, scheduleOpen, scheduleClose]
+    () => ({ open, setOpen, dismiss, triggerRef, scheduleOpen, scheduleClose }),
+    [open, setOpen, dismiss, scheduleOpen, scheduleClose]
   );
 
   return (
@@ -164,7 +194,7 @@ export const HoverCardContent = ({
   onMouseLeave,
   ...props
 }: HoverCardContentProps) => {
-  const { open, setOpen, triggerRef, scheduleOpen, scheduleClose } = useHoverCardCtx();
+  const { open, dismiss, triggerRef, scheduleOpen, scheduleClose } = useHoverCardCtx();
   const contentRef = useRef<HTMLDivElement>(null);
 
   const { style, floatingProps } = useFloatingPosition({
@@ -178,7 +208,7 @@ export const HoverCardContent = ({
 
   useDismissLayer({
     open,
-    onDismiss: () => setOpen(false),
+    onDismiss: dismiss,
     contentRef,
     excludeRefs: [triggerRef],
     dismissOnEscape: true,

@@ -44,4 +44,18 @@ describe('CopyButton', () => {
     expect(onCopyError).toHaveBeenCalled();
     expect(screen.getByRole('status')).toHaveTextContent('Copy failed');
   });
+
+  it('does not trigger icon swap animation on initial mount', async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    mockClipboard(writeText);
+    const { container } = render(<CopyButton value="npm i shacdn" label="Copy" />);
+
+    expect(container.querySelector('[data-animated="true"]')).toBeNull();
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
+    });
+
+    expect(container.querySelector('[data-animated="true"]')).not.toBeNull();
+  });
 });

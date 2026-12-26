@@ -1,57 +1,64 @@
 ---
-description: shacdn MCP — export SCSS components and design system to other projects
+description: shacdn MCP — export SCSS components, inspect compact API contracts, and compose objects optimally
 alwaysApply: false
 ---
 
 # shacdn MCP Server
 
-This repo includes a **custom MCP server** for integrating shacdn (SCSS shadcn/ui) into other React projects. Enable the **`shacdn`** server in Cursor MCP settings (`.cursor/mcp.json`).
+This repo includes a **custom MCP server** for integrating and composing **shacdn** (React 19 + SCSS modules shadcn/ui) in this repo or consumer React projects. Enable the **`shacdn`** server in Cursor MCP settings (`.cursor/mcp.json`).
 
 The official **`shadcn`** MCP (Tailwind registry) is for **parity audits** only — do not paste Tailwind into this codebase.
 
 ## When to use shacdn MCP
 
-- Bootstrap shacdn in a **consumer** React + Vite/SPA repo
-- Copy components + SCSS modules + design tokens
-- Pick components by task (`search_components`)
-- Get full dependency trees (`get_component_bundle`)
-- Copy landing/screen patterns (`get_screen_pattern`)
+- Pick components by task (`search_components`, `list_components`)
+- Inspect compact TypeScript `Props`, sub-components, `asChild` triggers, and slots without loading full implementation files (`get_component_contract`)
+- Plan optimal multi-component wiring, providers, and anti-pattern rules (`compose_components`)
+- Bootstrap shacdn or copy components + SCSS modules + design tokens into a consumer React + Vite/SPA repo (`install_to_project`, `get_install_command`, `get_integration_guide`)
+- Copy full source trees or screen patterns when needed (`get_component`, `get_component_bundle`, `get_screen_pattern`)
 
-## Tools
+## Tools (12)
 
 | Tool | Purpose |
 |------|---------|
-| `list_components` | All components with aliases and providers |
-| `search_components` | Find by task: modal, form, toast, table… |
-| `get_component` | Single component TSX + SCSS source |
-| `get_component_bundle` | Component + internal deps in copy order |
+| `list_components` | All components with aliases, demo-only flags, and providers |
+| `search_components` | Find by task: modal, form, toast, quota, table… |
+| `get_component_contract` | Compact public TypeScript `Props`, exports, `asChild` triggers, `data-slot`s, providers & interaction rules (low token cost) |
+| `compose_components` | Multi-object composition planner: install CLI, providers, pairwise anti-pattern rules & idiomatic TSX blueprint |
+| `get_component` | Single component full TSX + SCSS source |
+| `get_component_bundle` | Component + transitive internal deps in copy order |
+| `get_install_command` | One-line CLI plus copy order and required providers |
 | `get_design_system` | `variables.scss` + `globals.scss` + theme helpers |
 | `get_integration_guide` | Step-by-step consumer project setup |
 | `install_to_project` | Write tokens (+ optional components) into `targetDir` |
-| `get_install_command` | One-line CLI plus copy order and required providers |
-| `list_screen_patterns` | Available screen compositions |
+| `list_screen_patterns` | Available full-screen compositions |
 | `get_screen_pattern` | Full screen + required component bundle |
 
-## Recommended workflow for AI agents
+## Recommended low-token workflow for AI agents
 
-1. `search_components` or `list_components` — pick controls
-2. `install_to_project` with the consumer `targetDir` (styles first; pass `components` to copy UI)
-3. Optional: `get_screen_pattern` for landing layouts
-4. In consumer project: `npm run lint` + `npm run build`
+1. `search_components` — discover candidate primitives by intent
+2. `compose_components` — validate how the chosen objects interact (`asChild`, borderless nesting inside `Card`/`Dialog`, dark-mode elevation, `useToastActions()`) and get a TSX skeleton
+3. `get_component_contract` — inspect exact TypeScript `Props` and compound sub-parts
+4. `install_to_project` with consumer `targetDir` (copies `src/styles/` first + transitive component dependencies)
+5. Fetch `get_component` / `get_component_bundle` only if you need to read or customize internal implementation details
+6. Verify: `npm run lint` + `npm test` + `npm run build`
 
 CLI equivalent from this repo: `npm run shacdn:install -- /path/to/app --components Button,Card`
 
 ## Build / run
 
 ```bash
-cd mcp/shacdn-server && npm install && npm run build
+npm run build:mcp
+# regenerate public/llms.txt, public/llms-full.txt, public/catalog.json after catalog/tool edits:
+npm run shacdn:llms
 ```
 
 Server entry: `mcp/shacdn-server/dist/index.js`
 
 ## Related docs
 
-- `docs/AI_AGENT_GUIDE.md` — migration & integration
+- `docs/AI_AGENT_GUIDE.md` — canonical agent workflow, object composition, surface hierarchy & performance rules
+- `design.md` — UI contract, tokens, elevation & motion
 - `docs/STYLE_GUIDE.md` — tokens & copy checklist
 - `docs/COMPONENTS_AI_REFERENCE.md` — task → component matrix
 - `.cursor/rules/shacdn-reuse.mdc` — reuse in consumer repos

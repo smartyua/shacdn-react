@@ -4,14 +4,37 @@
   display: flex;
   align-items: flex-start;
   gap: $spacing-md;
-  padding: $spacing-md;
+  padding: $spacing-sm $spacing-md;
   border-radius: $radius-md;
-  border: $border-width solid $border;
-  background: $background;
-  transition: background $transition-fast;
+  border: $border-width solid transparent;
+  background-color: transparent;
+  transition: background-color $transition-fast, border-color $transition-fast;
 
   &:hover {
-    background: $accent;
+    background-color: alpha($accent, 60%);
+  }
+}
+
+.default {
+  background-color: transparent;
+  border-color: transparent;
+}
+
+.muted {
+  background-color: $muted;
+  border-color: transparent;
+
+  &:hover {
+    background-color: alpha($muted, 80%);
+  }
+}
+
+.outline {
+  border-color: $border;
+  background-color: transparent;
+
+  &:hover {
+    background-color: $accent;
   }
 }
 

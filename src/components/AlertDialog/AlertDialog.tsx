@@ -18,12 +18,13 @@ export interface AlertDialogContentProps extends Omit<DialogContentProps, 'onClo
 }
 
 export const AlertDialog = forwardRef<HTMLDivElement, AlertDialogProps>(
-  ({ open, defaultOpen, onOpenChange, children, ...props }, ref) => (
+  ({ open, defaultOpen, onOpenChange, instant = false, children, ...props }, ref) => (
     <ModalProvider
       open={open}
       defaultOpen={defaultOpen}
       onOpenChange={onOpenChange}
       variant="alertdialog"
+      instant={instant}
       dismissOnOverlayClick={false}
       dismissOnEscape
       preferCancelFocus

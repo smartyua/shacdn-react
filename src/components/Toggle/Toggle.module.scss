@@ -10,11 +10,17 @@
   font-weight: 500;
   font-family: $font-sans;
   transition: background-color $transition-fast, color $transition-fast, border-color $transition-fast,
-    opacity $transition-fast;
+    opacity $transition-fast, transform $transition-press;
   cursor: pointer;
   border: $border-width solid transparent;
   background: transparent;
   color: $foreground;
+
+  @media (prefers-reduced-motion: no-preference) {
+    &:not(:disabled):active {
+      transform: scale(0.97);
+    }
+  }
 
   &:focus-visible {
     outline: $focus-ring-width solid $ring;

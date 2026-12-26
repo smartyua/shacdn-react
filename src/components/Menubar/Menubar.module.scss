@@ -7,7 +7,7 @@
   padding: 0.25rem;
   border-radius: $radius-md;
   border: $border-width solid $border;
-  background: $muted;
+  background: $background;
 }
 
 .menu {
@@ -36,8 +36,8 @@
   }
 
   &:focus-visible {
-    outline: 2px solid $ring;
-    outline-offset: 2px;
+    outline: $focus-ring-width solid $ring;
+    outline-offset: $focus-ring-offset;
   }
 }
 
@@ -49,76 +49,25 @@
   border: $border-width solid $border;
   background: $popover;
   color: $popover-foreground;
-  animation: menubarIn $content-enter;
+  box-shadow: $shadow-floating;
+  transform-origin: var(--floating-transform-origin, center);
+  animation: shacdn-floating-enter $content-enter;
 }
 
 .content[data-side='top'] {
-  animation-name: menubarInTop;
+  animation-name: shacdn-floating-enter-top;
 }
 
 .content[data-side='bottom'] {
-  animation-name: menubarInBottom;
+  animation-name: shacdn-floating-enter-bottom;
 }
 
 .content[data-side='left'] {
-  animation-name: menubarInLeft;
+  animation-name: shacdn-floating-enter-left;
 }
 
 .content[data-side='right'] {
-  animation-name: menubarInRight;
-}
-
-@keyframes menubarInBottom {
-  from {
-    opacity: 0;
-    transform: translateY(-4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes menubarInTop {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes menubarInLeft {
-  from {
-    opacity: 0;
-    transform: translateX(4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
-}
-
-@keyframes menubarInRight {
-  from {
-    opacity: 0;
-    transform: translateX(-4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
-}
-
-@keyframes menubarIn {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
+  animation-name: shacdn-floating-enter-right;
 }
 
 .item {
@@ -133,8 +82,8 @@
   }
 
   &:focus-visible {
-    outline: 2px solid $ring;
-    outline-offset: 2px;
+    outline: $focus-ring-width solid $ring;
+    outline-offset: $focus-ring-offset;
   }
 }
 

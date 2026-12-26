@@ -8,58 +8,66 @@ alwaysApply: false
 
 ## File Structure
 
-Each component has a `.module.scss` file:
+Each component has a `.module.scss` file importing tokens via `@use`:
 
 ```scss
 @use '../../styles/variables.scss' as *;
 
 .component {
-  // Base styles
   display: flex;
   border-radius: $radius-md;
-  transition: all $transition-fast;
-  
+  transition:
+    background-color $transition-fast,
+    color $transition-fast,
+    border-color $transition-fast;
+
   &:focus-visible {
-    outline: 2px solid $ring;
-    outline-offset: 2px;
+    outline: $focus-ring-width solid $ring;
+    outline-offset: $focus-ring-offset;
   }
-  
+
   &:disabled {
-    pointer-events: none;
+    cursor: not-allowed;
     opacity: 0.5;
   }
 }
 
-.variant {
-  background: $primary;
-  &:hover {
-    background: hsl(222.2, 47.4%, 9%);
-  }
-}
+.default {
+  background-color: $primary;
+  color: $primary-foreground;
 
-.sizeMd {
-  padding: 0.5rem 1rem;
+  &:hover:not(:disabled) {
+    background-color: alpha($primary, 90%);
+  }
 }
 ```
 
 ## Required Patterns
 
 ### Focus States
+Use `$focus-ring-width` and `$focus-ring-offset` (and `:has(:focus-visible)` on composite input groups):
 ```scss
 &:focus-visible {
-  outline: 2px solid $ring;
-  outline-offset: 2px;
+  outline: $focus-ring-width solid $ring;
+  outline-offset: $focus-ring-offset;
 }
 ```
 
 ### Disabled States
-```scss
-&:disabled,
-&[disabled] {
-  pointer-events: none;
-  opacity: 0.5;
-}
-```
+- **Native controls (`button`, `input`, `textarea`, `select`)**: keep pointer events active for `userEvent` testing and show `not-allowed` cursor:
+  ```scss
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+  ```
+- **Non-native `aria-disabled` wrappers (`div`, `a`)**:
+  ```scss
+  &[aria-disabled='true'] {
+    pointer-events: none;
+    opacity: 0.5;
+  }
+  ```
 
 ### Invalid States
 ```scss
@@ -68,23 +76,21 @@ Each component has a `.module.scss` file:
 }
 ```
 
-### Hover Effects
+### Translucent Borders & Hover Fills
+`--border` and `--input` already include alpha in dark mode (`0 0% 100% / 0.1`). Always use `alpha()`:
 ```scss
-&:hover {
-  background: hsl(222.2, 47.4%, 9%); // Exact HSL values
-}
+border-color: alpha($border, 60%);
+background-color: alpha($primary, 90%);
 ```
 
 ## Class Naming
 
-- Use camelCase for classes: `.primaryButton`, `.sizeMd`
-- Base class matches component name: `.button`, `.input`
-- Variant classes are simple: `.primary`, `.secondary`
-- Size classes: `.xs`, `.sm`, `.md`, `.lg`, `.xl`
+- camelCase class names: `.triggerButton`, `.contentClip`
+- Short variant & size modifiers: `.default`, `.outline`, `.muted`, `.ghost`, `.xs`, `.sm`, `.md`, `.lg`
 
 ## DO NOT
 
-- ❌ Use inline styles for design tokens
-- ❌ Duplicate color values (use variables)
-- ❌ Use global styles (except in globals.scss)
-- ❌ Mix Tailwind or other CSS frameworks
+- ❌ Write raw hex (`#fff`), raw `hsl(...)`, or `hsl(var(--border) / 0.5)`
+- ❌ Use `transition: all` or animate layout geometry (`height`, `width`, `top`, `left`) instead of `transform`, `opacity`, or CSS Grid `0fr -> 1fr`
+- ❌ Add outer borders to child primitives meant to live inside `Card` or `Dialog` (prefer `$muted` surface fills)
+- ❌ Mix Tailwind or global selectors (except in `src/styles/globals.scss`)

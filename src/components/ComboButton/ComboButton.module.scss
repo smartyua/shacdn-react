@@ -14,6 +14,19 @@
   border-bottom-left-radius: 0;
   padding-left: $spacing-sm;
   padding-right: $spacing-sm;
+
+  &[data-variant='default'] {
+    border-left: $border-width solid alpha($primary-foreground, 22%);
+  }
+
+  &[data-variant='destructive'] {
+    border-left: $border-width solid alpha($destructive-foreground, 22%);
+  }
+
+  &[data-variant='secondary'],
+  &[data-variant='ghost'] {
+    border-left: $border-width solid $border;
+  }
 }
 
 .menuContent {

@@ -13,8 +13,11 @@ alwaysApply: false
 ```bash
 src/components/NewComponent/
 ├── NewComponent.tsx
-└── NewComponent.module.scss
+├── NewComponent.module.scss
+└── NewComponent.test.tsx
 ```
+
+Do not use the `@/` path alias inside `src/components/*` — component folders are copied into consumer apps and must use relative imports (`../../lib/cn`, `../Floating/Floating`, `@use '../../styles/variables.scss' as *;`).
 
 ### 2. SCSS Module Template
 
@@ -24,118 +27,78 @@ src/components/NewComponent/
 .newComponent {
   display: inline-flex;
   align-items: center;
+  height: $control-h-md;
+  padding: 0 $control-px;
   border-radius: $radius-md;
-  border: 1px solid $border;
   font-family: $font-sans;
   font-size: $font-size-sm;
-  transition: all $transition-fast;
-  
+  transition:
+    background-color $transition-fast,
+    color $transition-fast,
+    border-color $transition-fast,
+    box-shadow $transition-fast;
+
   &:focus-visible {
-    outline: 2px solid $ring;
-    outline-offset: 2px;
+    outline: $focus-ring-width solid $ring;
+    outline-offset: $focus-ring-offset;
   }
-  
+
   &:disabled {
-    pointer-events: none;
+    cursor: not-allowed;
     opacity: 0.5;
   }
 }
 
 .default {
-  background: $primary;
+  background-color: $primary;
   color: $primary-foreground;
-  
-  &:hover {
-    background: hsl(222.2, 47.4%, 9%);
+
+  &:hover:not(:disabled) {
+    background-color: alpha($primary, 90%);
   }
 }
 
-.md {
-  padding: 0.5rem 1rem;
+.muted {
+  background-color: $muted;
+  color: $foreground;
 }
 ```
 
-### 3. Component Template
+### 3. Component Template (Arrow Functions Only)
 
 ```tsx
-import { forwardRef, type HTMLAttributes } from 'react';
+import { forwardRef, type ButtonHTMLAttributes } from 'react';
+import { cn } from '../../lib/cn';
 import styles from './NewComponent.module.scss';
 
-export interface NewComponentProps extends HTMLAttributes<HTMLDivElement> {
-  variant?: 'default' | 'secondary';
-  size?: 'sm' | 'md' | 'lg';
+export interface NewComponentProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+  variant?: 'default' | 'muted';
 }
 
-export const NewComponent = forwardRef<HTMLDivElement, NewComponentProps>(
-  ({ variant = 'default', size = 'md', className, children, ...props }, ref) => {
-    return (
-      <div
-        ref={ref}
-        className={`${styles.newComponent} ${styles[variant]} ${styles[size]} ${className || ''}`}
-        {...props}
-      >
-        {children}
-      </div>
-    );
-  }
+export const NewComponent = forwardRef<HTMLButtonElement, NewComponentProps>(
+  ({ variant = 'default', className, type = 'button', ...props }, ref) => (
+    <button
+      ref={ref}
+      type={type}
+      data-slot="new-component"
+      className={cn(styles.newComponent, styles[variant], className)}
+      {...props}
+    />
+  ),
 );
 
 NewComponent.displayName = 'NewComponent';
 ```
 
-## Validation Checklist
+## Validation & Catalog Sync Checklist
 
-Before considering a component complete:
-
-- [ ] TypeScript: No errors, proper types
-- [ ] SCSS: Uses design system variables
-- [ ] forwardRef: Implemented with proper typing
-- [ ] displayName: Set for debugging
-- [ ] Accessibility: ARIA attributes where needed
-- [ ] States: Hover, focus, disabled, invalid
-- [ ] Testing: Visually verified in App.tsx
-- [ ] Lint: `npm run lint` passes
-- [ ] Build: `npm run build` succeeds
-- [ ] Variants: All variants tested
-- [ ] Props: className and ...props supported
-
-## Common Patterns
-
-### Composite Components (like Card)
-
-```tsx
-export const Card = forwardRef<HTMLDivElement, CardProps>(/* ... */);
-export const CardHeader = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(/* ... */);
-export const CardContent = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(/* ... */);
-```
-
-### Context-based Components (like Tabs)
-
-```tsx
-const TabsContext = createContext<TabsContextValue | undefined>(undefined);
-
-export const Tabs = ({ children, defaultValue }) => {
-  const [value, setValue] = useState(defaultValue);
-  return (
-    <TabsContext.Provider value={{ value, setValue }}>
-      {children}
-    </TabsContext.Provider>
-  );
-};
-```
-
-### Controlled/Uncontrolled Pattern
-
-```tsx
-export const Component = ({ value, defaultValue, onValueChange }) => {
-  const [internalValue, setInternalValue] = useState(defaultValue);
-  const currentValue = value !== undefined ? value : internalValue;
-  
-  const handleChange = (newValue) => {
-    setInternalValue(newValue);
-    onValueChange?.(newValue);
-  };
-  
-  return <input value={currentValue} onChange={handleChange} />;
-};
-```
+- [ ] **Arrow functions only**: Zero `function` declarations
+- [ ] **Tokens only**: Uses `variables.scss` tokens and `alpha($token, %)`; zero raw hex/HSL or `transition: all`
+- [ ] **Border restraint**: Borderless outer shell if designed to nest inside `Card` / `Dialog`; dark-mode surfaces respect `$background` < `$card` < `$popover`
+- [ ] **Re-render discipline**: Split high-frequency contexts (`activeIndex` / `focusedValue`) and memoize list items when building compound lists
+- [ ] **Accessibility & disabled state**: Proper ARIA roles/labels, keyboard navigation, `$focus-ring-width`, and `cursor: not-allowed; opacity: 0.5` on native `:disabled` controls (no `pointer-events: none` on native form elements)
+- [ ] **Catalog & barrel sync**:
+  1. Export from `src/components/index.ts`
+  2. Add entry (and `INTERNAL_DEPS` if importing sibling components) in `mcp/shacdn-server/src/catalog.ts`
+  3. Regenerate `public/llms.txt`, `public/llms-full.txt`, and `public/catalog.json` via `npm run shacdn:llms`
+- [ ] **Verification**: `npm run lint`, `npm test`, `npm run build`, and `npm run build:mcp` all pass cleanly

@@ -1,7 +1,5 @@
 @use '../../styles/variables.scss' as *;
 
-$font-mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
-
 .card,
 .group {
   box-sizing: border-box;
@@ -46,8 +44,8 @@ $font-mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
   border: 0;
 
   &:focus-visible {
-    outline: 2px solid $ring;
-    outline-offset: 2px;
+    outline: $focus-ring-width solid $ring;
+    outline-offset: $focus-ring-offset;
   }
 
   &:disabled {
@@ -98,7 +96,7 @@ $font-mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
   width: 1.25rem;
   height: 1.25rem;
   border-radius: 999px;
-  border: $border-width solid $background;
+  border: $border-width solid $card;
   background: $secondary;
 
   & + & {

@@ -152,7 +152,7 @@ export const RadioCardsItem = forwardRef<HTMLInputElement, RadioCardsItemProps>(
           {...props}
         />
         <span className={styles.indicator} aria-hidden>
-          {checked ? <span className={styles.dot} /> : null}
+          <span className={styles.dot} />
         </span>
         <span className={styles.body}>{children}</span>
       </label>

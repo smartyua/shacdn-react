@@ -10,19 +10,25 @@
   position: fixed;
   inset: 0;
   z-index: $z-overlay-backdrop;
-  background-color: hsl(0 0% 0% / 0.5);
+  background-color: $overlay-backdrop;
   animation: shacdn-overlay-enter $overlay-enter;
+}
+
+.drawerRoot[data-state='closed'] .drawerOverlay {
+  animation: shacdn-overlay-exit $overlay-exit forwards;
 }
 
 .drawerContent {
   position: fixed;
   z-index: $z-overlay;
-  background: $background;
-  border: $border-width solid $border;
+  background: $popover;
+  color: $popover-foreground;
+  border: none;
   padding: $spacing-lg;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
+  box-shadow: $shadow-overlay;
 
   &:focus {
     outline: none;
@@ -36,7 +42,11 @@
   width: min(90vw, 24rem);
   max-width: 24rem;
   border-left: $border-width solid $border;
-  animation: slideInRight 200ms $ease-spring;
+  animation: slideInRight $drawer-enter;
+}
+
+.drawerRoot[data-state='closed'] .drawerContent--right {
+  animation: slideOutRight $drawer-exit forwards;
 }
 
 .drawerContent--left {
@@ -46,7 +56,11 @@
   width: min(90vw, 24rem);
   max-width: 24rem;
   border-right: $border-width solid $border;
-  animation: slideInLeft 200ms $ease-spring;
+  animation: slideInLeft $drawer-enter;
+}
+
+.drawerRoot[data-state='closed'] .drawerContent--left {
+  animation: slideOutLeft $drawer-exit forwards;
 }
 
 .drawerContent--top {
@@ -56,7 +70,11 @@
   height: 50vh;
   max-height: 24rem;
   border-bottom: $border-width solid $border;
-  animation: slideInTop 200ms $ease-spring;
+  animation: slideInTop $drawer-enter;
+}
+
+.drawerRoot[data-state='closed'] .drawerContent--top {
+  animation: slideOutTop $drawer-exit forwards;
 }
 
 .drawerContent--bottom {
@@ -66,7 +84,11 @@
   height: 50vh;
   max-height: 24rem;
   border-top: $border-width solid $border;
-  animation: slideInBottom 200ms $ease-spring;
+  animation: slideInBottom $drawer-enter;
+}
+
+.drawerRoot[data-state='closed'] .drawerContent--bottom {
+  animation: slideOutBottom $drawer-exit forwards;
 }
 
 @keyframes slideInRight {
@@ -75,6 +97,15 @@
   }
   to {
     transform: translateX(0);
+  }
+}
+
+@keyframes slideOutRight {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(100%);
   }
 }
 
@@ -87,12 +118,30 @@
   }
 }
 
+@keyframes slideOutLeft {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-100%);
+  }
+}
+
 @keyframes slideInTop {
   from {
     transform: translateY(-100%);
   }
   to {
     transform: translateY(0);
+  }
+}
+
+@keyframes slideOutTop {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-100%);
   }
 }
 
@@ -105,10 +154,22 @@
   }
 }
 
+@keyframes slideOutBottom {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(100%);
+  }
+}
+
 .drawerClose {
   position: absolute;
   top: $spacing-md;
   right: $spacing-md;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   background: transparent;
   border: none;
   padding: $spacing-xs;

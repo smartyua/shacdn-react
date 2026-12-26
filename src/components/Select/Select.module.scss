@@ -44,7 +44,7 @@
 
 .triggerSm {
   height: $control-h-sm;
-  font-size: 0.8rem;
+  font-size: $font-size-xs;
   border-radius: $radius-sm;
 }
 
@@ -77,47 +77,18 @@
   border: $border-width solid $border;
   background: $popover;
   color: $popover-foreground;
+  box-shadow: $shadow-floating;
   outline: none;
-  animation: selectPopIn $content-enter;
+  transform-origin: var(--floating-transform-origin, center);
+  animation: shacdn-floating-enter $content-enter;
 }
 
 .content[data-side='top'] {
-  animation-name: selectPopInTop;
+  animation-name: shacdn-floating-enter-top;
 }
 
 .content[data-side='bottom'] {
-  animation-name: selectPopInBottom;
-}
-
-@keyframes selectPopIn {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes selectPopInBottom {
-  from {
-    opacity: 0;
-    transform: translateY(-4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes selectPopInTop {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+  animation-name: shacdn-floating-enter-bottom;
 }
 
 .item {

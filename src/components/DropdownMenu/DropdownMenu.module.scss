@@ -1,7 +1,7 @@
 @use '../../styles/variables.scss' as *;
 
 .dropdownMenu {
-  display: inline-block;
+  display: inline-flex;
 }
 
 .dropdownMenuTrigger {
@@ -43,79 +43,25 @@
   border: $border-width solid $border;
   border-radius: $radius-md;
   padding: $spacing-xs;
-  box-shadow:
-    0 4px 6px -1px hsl(0 0% 0% / 0.1),
-    0 2px 4px -2px hsl(0 0% 0% / 0.1);
-  animation: menuPopIn $content-enter;
+  box-shadow: $shadow-floating;
+  transform-origin: var(--floating-transform-origin, center);
+  animation: shacdn-floating-enter $content-enter;
 }
 
 .dropdownMenuContent[data-side='top'] {
-  animation-name: menuPopInTop;
+  animation-name: shacdn-floating-enter-top;
 }
 
 .dropdownMenuContent[data-side='bottom'] {
-  animation-name: menuPopInBottom;
+  animation-name: shacdn-floating-enter-bottom;
 }
 
 .dropdownMenuContent[data-side='left'] {
-  animation-name: menuPopInLeft;
+  animation-name: shacdn-floating-enter-left;
 }
 
 .dropdownMenuContent[data-side='right'] {
-  animation-name: menuPopInRight;
-}
-
-@keyframes menuPopInBottom {
-  from {
-    opacity: 0;
-    transform: translateY(-4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes menuPopInTop {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes menuPopInLeft {
-  from {
-    opacity: 0;
-    transform: translateX(4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
-}
-
-@keyframes menuPopInRight {
-  from {
-    opacity: 0;
-    transform: translateX(-4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
-}
-
-@keyframes menuPopIn {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
+  animation-name: shacdn-floating-enter-right;
 }
 
 .dropdownMenuItem {

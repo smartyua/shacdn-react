@@ -56,9 +56,28 @@ export const HoldToConfirm = forwardRef<HTMLButtonElement, HoldToConfirmProps>(
     ref
   ) => {
     const [state, setState] = useState<HoldToConfirmState>('idle');
+    const stateRef = useRef<HoldToConfirmState>('idle');
+    const onConfirmRef = useRef(onConfirm);
     const holdTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
     const resetTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
     const hintId = useId();
+
+    const updateState = (next: HoldToConfirmState) => {
+      stateRef.current = next;
+      setState(next);
+    };
+
+    useEffect(() => {
+      onConfirmRef.current = onConfirm;
+    }, [onConfirm]);
+
+    useEffect(() => {
+      if (disabled && stateRef.current === 'holding') {
+        clearTimeout(holdTimer.current);
+        holdTimer.current = undefined;
+        updateState('idle');
+      }
+    }, [disabled]);
 
     useEffect(
       () => () => {
@@ -69,19 +88,26 @@ export const HoldToConfirm = forwardRef<HTMLButtonElement, HoldToConfirmProps>(
     );
 
     const start = () => {
-      if (disabled || state !== 'idle') return;
-      setState('holding');
+      if (disabled || stateRef.current !== 'idle') return;
+      clearTimeout(holdTimer.current);
+      clearTimeout(resetTimer.current);
+      updateState('holding');
       holdTimer.current = setTimeout(() => {
-        setState('confirmed');
-        onConfirm();
-        resetTimer.current = setTimeout(() => setState('idle'), resetAfter);
+        holdTimer.current = undefined;
+        updateState('confirmed');
+        onConfirmRef.current();
+        resetTimer.current = setTimeout(() => {
+          resetTimer.current = undefined;
+          updateState('idle');
+        }, resetAfter);
       }, duration);
     };
 
     const cancel = () => {
-      if (state !== 'holding') return;
+      if (stateRef.current !== 'holding') return;
       clearTimeout(holdTimer.current);
-      setState('idle');
+      holdTimer.current = undefined;
+      updateState('idle');
     };
 
     return (

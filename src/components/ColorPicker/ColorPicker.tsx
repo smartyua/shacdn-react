@@ -35,9 +35,14 @@ export const ColorPicker = ({
   const id = idProp ?? generatedId;
 
   const [internal, setInternal] = useState(defaultValue);
-  const [hexInput, setHexInput] = useState(defaultValue);
-
   const color = valueControlled ?? internal;
+  const [hexInput, setHexInput] = useState(color);
+  const [syncedColor, setSyncedColor] = useState(color);
+
+  if (color !== syncedColor) {
+    setSyncedColor(color);
+    setHexInput(color);
+  }
 
   const updateColor = useCallback(
     (next: string) => {

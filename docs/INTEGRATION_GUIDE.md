@@ -39,7 +39,9 @@ Dependencies (Dialog → Modal/`modalLayer.tsx`, Select → Floating, …) are c
 
 ### MCP
 
-In Cursor, the **shacdn** server tool `install_to_project` does the same thing: pass `targetDir` (and optional `components`).
+In Cursor or any MCP client, connect the **shacdn** server:
+1. Plan & validate component interactions with `compose_components` and inspect compact prop types with `get_component_contract`.
+2. Run `install_to_project` with `targetDir` (and optional `components`) to copy `src/styles/`, `src/lib/cn.ts`, and transitive component dependencies automatically.
 
 ## Manual copy
 
@@ -75,6 +77,7 @@ In Cursor, the **shacdn** server tool `install_to_project` does the same thing: 
 
 ## Related
 
+- [AI_AGENT_GUIDE.md](./AI_AGENT_GUIDE.md) — AI agent workflow, composition contracts & re-render rules
 - [STYLE_GUIDE.md](./STYLE_GUIDE.md) — token reference
 - [mcp/shacdn-server/README.md](../mcp/shacdn-server/README.md) — MCP tools
 

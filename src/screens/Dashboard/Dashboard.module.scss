@@ -24,7 +24,7 @@
       left: 0;
       z-index: $z-sticky;
       height: calc(100vh - var(--site-header-height, #{$site-header-height}));
-      box-shadow: 0 0.5rem 1.5rem hsl(0 0% 0% / 0.12);
+      box-shadow: $shadow-overlay;
     }
   }
 }

@@ -139,7 +139,7 @@ export const ContextMenuContent = forwardRef<HTMLDivElement, ContextMenuContentP
       open,
       onDismiss: close,
       contentRef,
-      excludeRefs: [triggerRef],
+      excludeRefs: [],
       dismissOnEscape: true,
       dismissOnOutsidePointer: true,
     });

@@ -29,7 +29,7 @@ export const ProgressRing = forwardRef<HTMLDivElement, ProgressRingProps>(
     const offset = circumference - (percentage / 100) * circumference;
     const center = size / 2;
 
-    const { 'aria-label': ariaLabel, ...rest } = props;
+    const { 'aria-label': ariaLabel, style, ...rest } = props;
 
     return (
       <div
@@ -40,7 +40,7 @@ export const ProgressRing = forwardRef<HTMLDivElement, ProgressRingProps>(
         aria-valuenow={clampedValue}
         aria-label={ariaLabel}
         className={`${styles.wrapper} ${className || ''}`}
-        style={{ width: size, height: size }}
+        style={{ width: size, height: size, ...style }}
         {...rest}
       >
         <svg

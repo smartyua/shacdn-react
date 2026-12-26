@@ -20,6 +20,7 @@ import {
 import {
   composeRefs,
   FloatingPortal,
+  mergeSlotProps,
   useDismissLayer,
   useFloatingPosition,
   useInitialMenuFocus,
@@ -73,15 +74,34 @@ const focusMenuItem = (content: HTMLDivElement | null, index: number): void => {
 };
 
 export interface DropdownMenuProps {
+  open?: boolean;
+  defaultOpen?: boolean;
+  onOpenChange?: (open: boolean) => void;
   children: ReactNode;
 }
 
-export const DropdownMenu = ({ children }: DropdownMenuProps) => {
-  const [open, setOpen] = useState(false);
+export const DropdownMenu = ({
+  open: openControlled,
+  defaultOpen = false,
+  onOpenChange,
+  children,
+}: DropdownMenuProps) => {
+  const [internalOpen, setInternalOpen] = useState(defaultOpen);
+  const open = openControlled ?? internalOpen;
   const [initialFocusRequested, setInitialFocusRequested] = useState(false);
   const [excludeRefs, setExcludeRefs] = useState<Array<RefObject<HTMLElement | null>>>([]);
   const triggerRef = useRef<HTMLElement | null>(null);
   const contentRef = useRef<HTMLDivElement | null>(null);
+
+  const setOpen = useCallback(
+    (next: boolean) => {
+      if (openControlled === undefined) {
+        setInternalOpen(next);
+      }
+      onOpenChange?.(next);
+    },
+    [openControlled, onOpenChange]
+  );
 
   const requestInitialFocus = useCallback(() => {
     setInitialFocusRequested(true);
@@ -102,7 +122,7 @@ export const DropdownMenu = ({ children }: DropdownMenuProps) => {
     setOpen(false);
     setInitialFocusRequested(false);
     triggerRef.current?.focus();
-  }, []);
+  }, [setOpen]);
 
   const value = useMemo(
     () => ({
@@ -119,6 +139,7 @@ export const DropdownMenu = ({ children }: DropdownMenuProps) => {
     }),
     [
       open,
+      setOpen,
       close,
       initialFocusRequested,
       requestInitialFocus,
@@ -168,33 +189,31 @@ export const DropdownMenuTrigger = forwardRef<HTMLElement, DropdownMenuTriggerPr
     };
 
     if (asChild && isValidElement(children)) {
-      const child = children as ReactElement<{
-        className?: string;
-        onClick?: (e: MouseEvent<HTMLElement>) => void;
-        onKeyDown?: (e: KeyboardEvent<HTMLElement>) => void;
-        ref?: RefObject<HTMLElement | null>;
-      }>;
+      const child = children as ReactElement<
+        Record<string, unknown> & {
+          className?: string;
+          ref?: RefObject<HTMLElement | null>;
+        }
+      >;
       const childRef = child.props.ref;
       const mergedRef = (node: HTMLElement | null) => {
         composeRefs(ref, triggerRef, childRef)(node);
       };
+      const merged = mergeSlotProps(
+        {
+          ...props,
+          className,
+          onClick: handleClick,
+          onKeyDown: handleKeyDown,
+        },
+        child.props
+      );
+      merged.ref = mergedRef;
+      merged['aria-expanded'] = open;
+      merged['aria-haspopup'] = 'menu';
+      merged['data-slot'] = 'dropdown-menu-trigger';
       // eslint-disable-next-line react-hooks/refs -- asChild ref merge runs on commit, not during render
-      return cloneElement(child, {
-        ...props,
-        ref: mergedRef,
-        className: `${styles.dropdownMenuTrigger} ${child.props.className ?? ''} ${className}`.trim(),
-        'aria-expanded': open,
-        'aria-haspopup': 'menu',
-        'data-slot': 'dropdown-menu-trigger',
-        onClick: (e: MouseEvent<HTMLElement>) => {
-          child.props.onClick?.(e);
-          handleClick(e);
-        },
-        onKeyDown: (e: KeyboardEvent<HTMLElement>) => {
-          child.props.onKeyDown?.(e);
-          handleKeyDown(e);
-        },
-      } as Record<string, unknown>);
+      return cloneElement(child, merged);
     }
 
     return (
@@ -262,11 +281,18 @@ export const DropdownMenuContent = forwardRef<HTMLDivElement, DropdownMenuConten
     });
 
     useEffect(() => {
-      if (open && initialFocusRequested && isPositioned) {
-        queueMicrotask(() => {
-          clearInitialFocus();
-        });
+      if (!open || !initialFocusRequested || !isPositioned) {
+        return undefined;
       }
+      let cancelled = false;
+      queueMicrotask(() => {
+        if (!cancelled) {
+          clearInitialFocus();
+        }
+      });
+      return () => {
+        cancelled = true;
+      };
     }, [open, initialFocusRequested, isPositioned, clearInitialFocus]);
 
     useDismissLayer({
@@ -680,8 +706,12 @@ export const DropdownMenuSub = ({
   defaultOpen = false,
   onOpenChange,
 }: DropdownMenuSubProps) => {
+  const { open: parentOpen } = useDropdownMenu();
   const [internal, setInternal] = useState(defaultOpen);
-  const open = openControlled ?? internal;
+  if (!parentOpen && internal && openControlled === undefined) {
+    setInternal(false);
+  }
+  const open = parentOpen && (openControlled ?? internal);
   const triggerRef = useRef<HTMLElement | null>(null);
   const contentRef = useRef<HTMLDivElement | null>(null);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -702,6 +732,15 @@ export const DropdownMenuSub = ({
     },
     [onOpenChange, openControlled]
   );
+
+  useEffect(() => {
+    if (!parentOpen) {
+      clearTimers();
+      if (openControlled) {
+        onOpenChange?.(false);
+      }
+    }
+  }, [parentOpen, clearTimers, openControlled, onOpenChange]);
 
   const scheduleOpen = useCallback(() => {
     clearTimers();
@@ -747,7 +786,7 @@ export const DropdownMenuSubTrigger = forwardRef<HTMLDivElement, DropdownMenuSub
     { className = '', disabled, inset, onClick, onKeyDown, onPointerEnter, onPointerLeave, children, ...props },
     ref
   ) => {
-    const { open, setOpen, triggerRef, scheduleOpen, scheduleClose } = useDropdownMenuSub();
+    const { open, triggerRef, scheduleOpen, scheduleClose } = useDropdownMenuSub();
 
     const handleClick = (e: MouseEvent<HTMLDivElement>) => {
       if (disabled) {
@@ -755,7 +794,7 @@ export const DropdownMenuSubTrigger = forwardRef<HTMLDivElement, DropdownMenuSub
       }
       onClick?.(e);
       if (!e.defaultPrevented) {
-        setOpen(true);
+        scheduleOpen();
       }
     };
 
@@ -766,7 +805,7 @@ export const DropdownMenuSubTrigger = forwardRef<HTMLDivElement, DropdownMenuSub
       }
       if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowRight') {
         e.preventDefault();
-        setOpen(true);
+        scheduleOpen();
       }
     };
 
@@ -824,7 +863,7 @@ export const DropdownMenuSubContent = forwardRef<HTMLDivElement, DropdownMenuSub
     },
     ref
   ) => {
-    const { open, setOpen, triggerRef, contentRef, scheduleOpen, scheduleClose } =
+    const { open, setOpen, triggerRef, contentRef, scheduleOpen, scheduleClose, clearTimers } =
       useDropdownMenuSub();
     const { registerExcludeRef } = useDropdownMenu();
 
@@ -856,13 +895,14 @@ export const DropdownMenuSubContent = forwardRef<HTMLDivElement, DropdownMenuSub
         }
         event.preventDefault();
         event.stopImmediatePropagation();
+        clearTimers();
         setOpen(false);
         triggerRef.current?.focus();
       };
 
       document.addEventListener('keydown', onDocumentKeyDown, true);
       return () => document.removeEventListener('keydown', onDocumentKeyDown, true);
-    }, [open, setOpen, triggerRef]);
+    }, [open, setOpen, triggerRef, clearTimers]);
 
     const handleKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
       onKeyDown?.(e);
@@ -872,6 +912,7 @@ export const DropdownMenuSubContent = forwardRef<HTMLDivElement, DropdownMenuSub
 
       if (e.key === 'ArrowLeft') {
         e.preventDefault();
+        clearTimers();
         setOpen(false);
         triggerRef.current?.focus();
         return;

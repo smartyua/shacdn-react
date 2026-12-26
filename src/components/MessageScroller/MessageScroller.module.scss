@@ -68,17 +68,24 @@
   padding: 0;
   border: $border-width solid $border;
   border-radius: 9999px;
-  background-color: $secondary;
-  color: $secondary-foreground;
+  background-color: $popover;
+  color: $popover-foreground;
+  box-shadow: $shadow-floating;
   cursor: pointer;
   transform: translateX(-50%) scale(1);
   opacity: 1;
   transition:
-    transform 200ms cubic-bezier(0.23, 1, 0.32, 1),
-    opacity 200ms cubic-bezier(0.23, 1, 0.32, 1),
+    transform $content-enter,
+    opacity $content-enter,
     background-color $transition-fast,
     color $transition-fast;
   outline: none;
+
+  @media (prefers-reduced-motion: no-preference) {
+    &:active {
+      transform: translateX(-50%) scale(0.95);
+    }
+  }
 
   &:focus-visible {
     outline: $focus-ring-width solid $ring;
@@ -86,8 +93,8 @@
   }
 
   &:hover {
-    background-color: $muted;
-    color: $foreground;
+    background-color: $accent;
+    color: $accent-foreground;
   }
 
   &[data-direction='end'] {
@@ -107,8 +114,8 @@
     opacity: 0;
     transform: translateX(-50%) scale(0.95);
     transition:
-      transform 400ms cubic-bezier(0.7, 0, 0.84, 0),
-      opacity 400ms cubic-bezier(0.7, 0, 0.84, 0),
+      transform $overlay-exit,
+      opacity $overlay-exit,
       background-color $transition-fast,
       color $transition-fast;
   }

@@ -82,6 +82,13 @@ export const AnimatedText = forwardRef<HTMLSpanElement, AnimatedTextProps>(
     const cycle = cycleKey.length > 0 ? cycleKey.split('\u0001') : [];
     const [typed, setTyped] = useState('');
     const [wordIndex, setWordIndex] = useState(0);
+    const [prevSignature, setPrevSignature] = useState(`${variant}:${text}`);
+    const signature = `${variant}:${text}`;
+
+    if (signature !== prevSignature) {
+      setPrevSignature(signature);
+      setTyped('');
+    }
 
     useEffect(() => {
       if (variant !== 'typewriter' && variant !== 'scramble') return undefined;

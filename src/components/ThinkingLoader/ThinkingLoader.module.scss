@@ -15,14 +15,14 @@
   vertical-align: middle;
 
   &:focus-visible {
-    outline: 2px solid $ring;
-    outline-offset: 2px;
+    outline: $focus-ring-width solid $ring;
+    outline-offset: $focus-ring-offset;
   }
 }
 
 .pill {
-  border: $border-width solid $border;
-  background: $background;
+  border: none;
+  background: $muted;
   border-radius: 999px;
   padding: 0 $spacing-sm 0 0.4rem;
 }

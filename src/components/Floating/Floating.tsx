@@ -3,6 +3,7 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type CSSProperties,
@@ -44,6 +45,7 @@ export interface ComputeFloatingPositionResult {
   side: FloatingSide;
   align: FloatingAlign;
   width?: number;
+  transformOrigin?: string;
 }
 
 type RectLike = { top: number; left: number; width: number; height: number };
@@ -220,11 +222,18 @@ const computePointFloatingPosition = ({
     viewportPadding
   );
 
+  const resolvedSide: FloatingSide = flipVertical ? 'top' : 'bottom';
+  const resolvedAlign: FloatingAlign =
+    baseOverflow - flippedHorizontalOverflow > FLIP_THRESHOLD ? 'end' : 'start';
+  const originX = `${Math.max(0, Math.min(width, anchorRect.left - clamped.left))}px`;
+  const originY = resolvedSide === 'top' ? `${height}px` : '0px';
+
   return {
     top: clamped.top,
     left: clamped.left,
-    side: flipVertical ? 'top' : 'bottom',
-    align: baseOverflow - flippedHorizontalOverflow > FLIP_THRESHOLD ? 'end' : 'start',
+    side: resolvedSide,
+    align: resolvedAlign,
+    transformOrigin: `${originX} ${originY}`,
   };
 };
 
@@ -297,11 +306,27 @@ export const computeFloatingPosition = ({
     viewportPadding
   );
 
+  const anchorCenterX = anchorRect.left + anchorRect.width / 2;
+  const anchorCenterY = anchorRect.top + anchorRect.height / 2;
+  const originX =
+    resolvedSide === 'left'
+      ? `${width}px`
+      : resolvedSide === 'right'
+        ? '0px'
+        : `${Math.round(Math.max(0, Math.min(width, anchorCenterX - clamped.left)))}px`;
+  const originY =
+    resolvedSide === 'top'
+      ? `${height}px`
+      : resolvedSide === 'bottom'
+        ? '0px'
+        : `${Math.round(Math.max(0, Math.min(height, anchorCenterY - clamped.top)))}px`;
+
   return {
     top: clamped.top,
     left: clamped.left,
     side: resolvedSide,
     align,
+    transformOrigin: `${originX} ${originY}`,
     ...(sameWidth ? { width } : {}),
   };
 };
@@ -317,6 +342,57 @@ export const composeRefs =
       }
     });
   };
+
+export const useComposedRefs = <T,>(
+  refA?: Ref<T>,
+  refB?: Ref<T>,
+  refC?: Ref<T>
+) =>
+  useCallback(
+    (node: T | null) => {
+      composeRefs(refA, refB, refC)(node);
+    },
+    [refA, refB, refC]
+  );
+
+export const mergeSlotProps = (
+  slotProps: Record<string, unknown>,
+  childProps: Record<string, unknown>
+): Record<string, unknown> => {
+  const merged: Record<string, unknown> = { ...slotProps, ...childProps };
+
+  for (const propName of Object.keys(slotProps)) {
+    const slotValue = slotProps[propName];
+    const childValue = childProps[propName];
+
+    if (
+      /^on[A-Z]/.test(propName) &&
+      typeof slotValue === 'function' &&
+      typeof childValue === 'function'
+    ) {
+      merged[propName] = (...args: unknown[]) => {
+        (childValue as (...a: unknown[]) => void)(...args);
+        (slotValue as (...a: unknown[]) => void)(...args);
+      };
+    } else if (
+      /^on[A-Z]/.test(propName) &&
+      typeof slotValue === 'function' &&
+      childValue === undefined
+    ) {
+      merged[propName] = slotValue;
+    } else if (propName === 'style' && slotValue && childValue) {
+      merged.style = {
+        ...(slotValue as Record<string, unknown>),
+        ...(childValue as Record<string, unknown>),
+      };
+    } else if (propName === 'className') {
+      merged.className =
+        [slotValue, childValue].filter(Boolean).join(' ').trim() || undefined;
+    }
+  }
+
+  return merged;
+};
 
 export const getFloatingDir = (anchor: HTMLElement | null): string => {
   if (typeof document === 'undefined') {
@@ -362,6 +438,7 @@ export interface UseFloatingPositionReturn {
   floatingProps: {
     'data-side': FloatingSide;
     'data-align': FloatingAlign;
+    'data-positioned': 'true' | 'false';
     dir: string;
   };
 }
@@ -388,6 +465,15 @@ export const useFloatingPosition = ({
   const [dir, setDir] = useState('ltr');
   const [positionedForOpen, setPositionedForOpen] = useState(false);
   const [anchorInViewport, setAnchorInViewport] = useState(true);
+  const [prevOpen, setPrevOpen] = useState(open);
+
+  if (open !== prevOpen) {
+    setPrevOpen(open);
+    if (!open) {
+      setPositionedForOpen(false);
+      setAnchorInViewport(true);
+    }
+  }
 
   const updatePosition = useCallback(() => {
     const floating = floatingRef.current;
@@ -400,7 +486,8 @@ export const useFloatingPosition = ({
       return;
     }
 
-    setDir(getFloatingDir(anchorElement));
+    const nextDir = getFloatingDir(anchorElement);
+    setDir(prev => (prev === nextDir ? prev : nextDir));
 
     const anchorRect =
       resolvedAnchorMode === 'point' && anchorPoint !== null
@@ -408,21 +495,33 @@ export const useFloatingPosition = ({
         : anchorElement!.getBoundingClientRect();
 
     if (resolvedAnchorMode === 'element') {
-      setAnchorInViewport(
-        anchorRectIntersectsViewport(
-          anchorRect,
-          window.innerWidth,
-          window.innerHeight,
-          VIEWPORT_PADDING
-        )
+      const nextInViewport = anchorRectIntersectsViewport(
+        anchorRect,
+        window.innerWidth,
+        window.innerHeight,
+        VIEWPORT_PADDING
       );
+      setAnchorInViewport(prev => (prev === nextInViewport ? prev : nextInViewport));
     } else {
-      setAnchorInViewport(true);
+      setAnchorInViewport(prev => (prev ? prev : true));
     }
+
+    const rawFloatingRect = floating.getBoundingClientRect();
+    const unscaledWidth = floating.offsetWidth > 0 ? floating.offsetWidth : rawFloatingRect.width;
+    const unscaledHeight =
+      floating.offsetHeight > 0 ? floating.offsetHeight : rawFloatingRect.height;
+    const floatingRect: DOMRectReadOnly = {
+      ...rawFloatingRect,
+      width: unscaledWidth,
+      height: unscaledHeight,
+      right: rawFloatingRect.left + unscaledWidth,
+      bottom: rawFloatingRect.top + unscaledHeight,
+      toJSON: () => ({}),
+    };
 
     const result = computeFloatingPosition({
       anchorRect,
-      floatingRect: floating.getBoundingClientRect(),
+      floatingRect,
       side,
       align,
       sideOffset,
@@ -430,8 +529,17 @@ export const useFloatingPosition = ({
       anchorMode: resolvedAnchorMode,
     });
 
-    setPosition(result);
-    setPositionedForOpen(true);
+    setPosition(prev =>
+      prev.top === result.top &&
+      prev.left === result.left &&
+      prev.side === result.side &&
+      prev.align === result.align &&
+      prev.width === result.width &&
+      prev.transformOrigin === result.transformOrigin
+        ? prev
+        : result
+    );
+    setPositionedForOpen(prev => (prev ? prev : true));
   }, [
     anchorRef,
     anchorPoint,
@@ -443,27 +551,18 @@ export const useFloatingPosition = ({
     resolvedAnchorMode,
   ]);
 
-  useEffect(() => {
-    if (!open) {
-      queueMicrotask(() => {
-        setPositionedForOpen(false);
-        setAnchorInViewport(true);
-      });
-    }
-  }, [open]);
-
   useLayoutEffect(() => {
     if (!open) {
       return;
     }
+
+    updatePosition();
 
     let rafId = 0;
     const scheduleUpdate = () => {
       cancelAnimationFrame(rafId);
       rafId = requestAnimationFrame(updatePosition);
     };
-
-    scheduleUpdate();
 
     const floating = floatingRef.current;
     const anchor = anchorRef?.current ?? null;
@@ -476,15 +575,26 @@ export const useFloatingPosition = ({
       resizeObserver?.observe(anchor);
     }
 
-    const onScrollOrResize = () => scheduleUpdate();
-    window.addEventListener('scroll', onScrollOrResize, true);
-    window.addEventListener('resize', onScrollOrResize);
+    const onScroll = (event: Event) => {
+      const currentFloating = floatingRef.current;
+      if (
+        currentFloating &&
+        event.target instanceof Node &&
+        currentFloating.contains(event.target)
+      ) {
+        return;
+      }
+      scheduleUpdate();
+    };
+    const onResize = () => scheduleUpdate();
+    window.addEventListener('scroll', onScroll, true);
+    window.addEventListener('resize', onResize);
 
     return () => {
       cancelAnimationFrame(rafId);
       resizeObserver?.disconnect();
-      window.removeEventListener('scroll', onScrollOrResize, true);
-      window.removeEventListener('resize', onScrollOrResize);
+      window.removeEventListener('scroll', onScroll, true);
+      window.removeEventListener('resize', onResize);
     };
   }, [open, updatePosition, anchorRef, floatingRef]);
 
@@ -493,13 +603,37 @@ export const useFloatingPosition = ({
   const isPositioned =
     open && positionedForOpen && (resolvedAnchorMode === 'point' || anchorInViewport);
 
-  const style: CSSProperties = {
-    position: 'fixed',
-    top: position.top,
-    left: position.left,
-    visibility: hiddenForFirstPaint || hiddenForOffscreenAnchor ? 'hidden' : 'visible',
-    ...(position.width !== undefined ? { width: position.width } : {}),
-  };
+  const style: CSSProperties = useMemo(
+    () =>
+      ({
+        position: 'fixed',
+        top: position.top,
+        left: position.left,
+        visibility: hiddenForFirstPaint || hiddenForOffscreenAnchor ? 'hidden' : 'visible',
+        ...(position.width !== undefined ? { width: position.width } : {}),
+        ...(position.transformOrigin !== undefined
+          ? { '--floating-transform-origin': position.transformOrigin }
+          : {}),
+      }) as CSSProperties,
+    [
+      position.top,
+      position.left,
+      position.width,
+      position.transformOrigin,
+      hiddenForFirstPaint,
+      hiddenForOffscreenAnchor,
+    ]
+  );
+
+  const floatingProps = useMemo(
+    () => ({
+      'data-side': position.side,
+      'data-align': position.align,
+      'data-positioned': (isPositioned ? 'true' : 'false') as 'true' | 'false',
+      dir,
+    }),
+    [position.side, position.align, isPositioned, dir]
+  );
 
   return {
     style,
@@ -507,11 +641,7 @@ export const useFloatingPosition = ({
     resolvedSide: position.side,
     resolvedAlign: position.align,
     dir,
-    floatingProps: {
-      'data-side': position.side,
-      'data-align': position.align,
-      dir,
-    },
+    floatingProps,
   };
 };
 
@@ -560,6 +690,58 @@ export const useInitialMenuFocus = ({
   }, [open, isPositioned, containerRef, focusIndex]);
 };
 
+type FloatingDismissEntry = {
+  contentRef: RefObject<HTMLElement | null>;
+  excludeRefsRef: MutableRefObject<Array<RefObject<HTMLElement | null>>>;
+  dismissOnEscape: boolean;
+  onDismiss: () => void;
+};
+
+const activeDismissLayers: FloatingDismissEntry[] = [];
+let escapeCaptureAttached = false;
+
+const isChildLayerOf = (
+  candidateChild: FloatingDismissEntry,
+  candidateParent: FloatingDismissEntry
+): boolean => {
+  const parentNode = candidateParent.contentRef.current;
+  if (!parentNode) return false;
+  return candidateChild.excludeRefsRef.current.some(
+    ref => ref.current !== null && parentNode.contains(ref.current)
+  );
+};
+
+const onDocumentEscapeCapture = (event: KeyboardEvent): void => {
+  if (event.key !== 'Escape') {
+    return;
+  }
+  const escapeLayers = activeDismissLayers.filter(layer => layer.dismissOnEscape);
+  for (let i = escapeLayers.length - 1; i >= 0; i -= 1) {
+    const layer = escapeLayers[i];
+    if (
+      layer &&
+      !escapeLayers.some(other => other !== layer && isChildLayerOf(other, layer))
+    ) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      layer.onDismiss();
+      return;
+    }
+  }
+};
+
+const syncEscapeCaptureListener = (): void => {
+  if (typeof document === 'undefined') return;
+  const hasEscapeLayer = activeDismissLayers.some(layer => layer.dismissOnEscape);
+  if (hasEscapeLayer && !escapeCaptureAttached) {
+    document.addEventListener('keydown', onDocumentEscapeCapture, true);
+    escapeCaptureAttached = true;
+  } else if (!hasEscapeLayer && escapeCaptureAttached) {
+    document.removeEventListener('keydown', onDocumentEscapeCapture, true);
+    escapeCaptureAttached = false;
+  }
+};
+
 export interface UseDismissLayerOptions {
   open: boolean;
   onDismiss: () => void;
@@ -593,15 +775,33 @@ export const useDismissLayer = ({
       return;
     }
 
-    const isInsideExcluded = (target: Node) =>
-      excludeRefsRef.current.some(ref => ref.current?.contains(target)) ||
-      contentRef.current?.contains(target);
+    const entry: FloatingDismissEntry = {
+      contentRef,
+      excludeRefsRef,
+      dismissOnEscape,
+      onDismiss: () => onDismissRef.current(),
+    };
+    activeDismissLayers.push(entry);
+    syncEscapeCaptureListener();
 
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (dismissOnEscape && event.key === 'Escape') {
-        event.preventDefault();
-        onDismissRef.current();
+    const isInsideExcluded = (target: Node) => {
+      if (
+        excludeRefsRef.current.some(ref => ref.current?.contains(target)) ||
+        contentRef.current?.contains(target)
+      ) {
+        return true;
       }
+      const idx = activeDismissLayers.indexOf(entry);
+      for (let i = 0; i < activeDismissLayers.length; i += 1) {
+        const other = activeDismissLayers[i];
+        if (!other || other === entry) continue;
+        if ((idx !== -1 && i > idx) || isChildLayerOf(other, entry)) {
+          if (other.contentRef.current?.contains(target)) {
+            return true;
+          }
+        }
+      }
+      return false;
     };
 
     const onPointerDown = (event: MouseEvent) => {
@@ -614,17 +814,16 @@ export const useDismissLayer = ({
       }
     };
 
-    if (dismissOnEscape) {
-      document.addEventListener('keydown', onKeyDown);
-    }
     if (dismissOnOutsidePointer) {
       document.addEventListener('mousedown', onPointerDown);
     }
 
     return () => {
-      if (dismissOnEscape) {
-        document.removeEventListener('keydown', onKeyDown);
+      const idx = activeDismissLayers.lastIndexOf(entry);
+      if (idx !== -1) {
+        activeDismissLayers.splice(idx, 1);
       }
+      syncEscapeCaptureListener();
       if (dismissOnOutsidePointer) {
         document.removeEventListener('mousedown', onPointerDown);
       }

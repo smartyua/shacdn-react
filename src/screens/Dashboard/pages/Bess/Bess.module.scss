@@ -705,61 +705,61 @@
 
 .toneSolar {
   --progress-indicator: #{$solar};
-  --tone-surface: alpha($solar, 14%);
+  --tone-surface: #{alpha($solar, 14%)};
   --tone-foreground: #{$solar};
 }
 
 .toneBattery {
   --progress-indicator: #{$battery};
-  --tone-surface: alpha($battery, 14%);
+  --tone-surface: #{alpha($battery, 14%)};
   --tone-foreground: #{$battery};
 }
 
 .toneGrid {
   --progress-indicator: #{$grid};
-  --tone-surface: alpha($grid, 14%);
+  --tone-surface: #{alpha($grid, 14%)};
   --tone-foreground: #{$grid};
 }
 
 .toneLoad {
   --progress-indicator: #{$load};
-  --tone-surface: alpha($load, 14%);
+  --tone-surface: #{alpha($load, 14%)};
   --tone-foreground: #{$load};
 }
 
 .toneEv {
   --progress-indicator: #{$ev};
-  --tone-surface: alpha($ev, 14%);
+  --tone-surface: #{alpha($ev, 14%)};
   --tone-foreground: #{$ev};
 }
 
 .toneImport {
   --progress-indicator: #{$import-color};
-  --tone-surface: alpha($import-color, 14%);
+  --tone-surface: #{alpha($import-color, 14%)};
   --tone-foreground: #{$import-color};
 }
 
 .toneExport {
   --progress-indicator: #{$export-color};
-  --tone-surface: alpha($export-color, 14%);
+  --tone-surface: #{alpha($export-color, 14%)};
   --tone-foreground: #{$export-color};
 }
 
 .toneSuccess {
   --progress-indicator: #{$success};
-  --tone-surface: alpha($success, 14%);
+  --tone-surface: #{alpha($success, 14%)};
   --tone-foreground: #{$success};
 }
 
 .toneWarning {
   --progress-indicator: #{$warning};
-  --tone-surface: alpha($warning, 14%);
+  --tone-surface: #{alpha($warning, 14%)};
   --tone-foreground: #{$warning};
 }
 
 .toneDestructive {
   --progress-indicator: #{$destructive};
-  --tone-surface: alpha($destructive, 14%);
+  --tone-surface: #{alpha($destructive, 14%)};
   --tone-foreground: #{$destructive};
 }
 

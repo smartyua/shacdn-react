@@ -25,4 +25,32 @@ describe('Tooltip', () => {
     await user.hover(screen.getByRole('button', { name: 'Hint' }));
     expect(document.querySelector('[role="tooltip"]')?.textContent).toContain('More detail');
   });
+
+  it('marks subsequent tooltips as instant during warm handoff', async () => {
+    const user = userEvent.setup();
+    render(
+      <TooltipProvider skipDelayDuration={300}>
+        <Tooltip>
+          <TooltipTrigger>
+            <Button type="button">First</Button>
+          </TooltipTrigger>
+          <TooltipContent>First tip</TooltipContent>
+        </Tooltip>
+        <Tooltip>
+          <TooltipTrigger>
+            <Button type="button">Second</Button>
+          </TooltipTrigger>
+          <TooltipContent>Second tip</TooltipContent>
+        </Tooltip>
+      </TooltipProvider>
+    );
+
+    await user.hover(screen.getByRole('button', { name: 'First' }));
+    expect(document.querySelector('[role="tooltip"]')).not.toHaveAttribute('data-instant');
+
+    await user.unhover(screen.getByRole('button', { name: 'First' }));
+    await user.hover(screen.getByRole('button', { name: 'Second' }));
+    expect(document.querySelector('[role="tooltip"]')).toHaveAttribute('data-instant', 'true');
+    expect(document.querySelector('[role="tooltip"]')?.textContent).toContain('Second tip');
+  });
 });

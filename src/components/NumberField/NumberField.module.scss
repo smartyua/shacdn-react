@@ -8,11 +8,11 @@
   border-radius: $radius-md;
   background-color: $background;
   font-family: $font-sans;
-  transition: border-color $transition-fast, box-shadow $transition-fast;
+  transition: border-color $transition-fast, outline-color $transition-fast;
 
-  &:focus-within {
-    border-color: $ring;
-    box-shadow: 0 0 0 3px alpha($ring, 30%);
+  &:has(:focus-visible) {
+    outline: $focus-ring-width solid $ring;
+    outline-offset: $focus-ring-offset;
   }
 }
 
@@ -69,8 +69,8 @@
   }
 
   &:disabled {
-    cursor: default;
-    opacity: 0.4;
+    cursor: not-allowed;
+    opacity: 0.5;
   }
 }
 

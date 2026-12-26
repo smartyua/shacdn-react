@@ -8,7 +8,8 @@ export interface CountdownParts {
 }
 
 export const getCountdownParts = (target: number, now: number): CountdownParts => {
-  const total = Math.max(0, target - now);
+  const diff = target - now;
+  const total = Number.isFinite(diff) ? Math.max(0, diff) : 0;
   const seconds = Math.floor(total / 1000);
   return {
     days: Math.floor(seconds / 86_400),

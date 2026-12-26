@@ -26,8 +26,8 @@
   background-color: $primary;
   color: $primary-foreground;
 
-  &:hover {
-    opacity: 0.9;
+  &:is(a, button):hover {
+    background-color: alpha($primary, 90%);
   }
 }
 
@@ -36,8 +36,8 @@
   color: $secondary-foreground;
   border-color: transparent;
 
-  &:hover {
-    opacity: 0.9;
+  &:is(a, button):hover {
+    background-color: alpha($secondary, 80%);
   }
 }
 
@@ -51,8 +51,8 @@
   background-color: $destructive;
   color: $destructive-foreground;
 
-  &:hover {
-    opacity: 0.9;
+  &:is(a, button):hover {
+    background-color: alpha($destructive, 90%);
   }
 }
 

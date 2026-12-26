@@ -13,10 +13,12 @@ export const Marquee = ({
   reverse = false,
   duration = 40,
   className = '',
+  style: userStyle,
   children,
   ...props
 }: MarqueeProps) => {
   const style = {
+    ...userStyle,
     '--marquee-duration': `${duration}s`,
   } as CSSProperties;
 

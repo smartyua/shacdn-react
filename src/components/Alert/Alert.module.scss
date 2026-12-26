@@ -58,10 +58,10 @@
 .title {
   margin: 0;
   font-weight: 500;
-  font-size: $font-size-base;
+  font-size: $font-size-sm;
   line-height: 1.4;
-  letter-spacing: -0.01em;
-  margin-bottom: $spacing-xs;
+  letter-spacing: $tracking-ui;
+  margin-bottom: 0.1875rem;
 }
 
 .description {

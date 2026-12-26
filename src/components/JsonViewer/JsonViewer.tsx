@@ -1,4 +1,4 @@
-import { forwardRef, useState, type HTMLAttributes } from 'react';
+import { forwardRef, memo, useCallback, useEffect, useRef, useState, type HTMLAttributes } from 'react';
 import { ChevronRight, Copy } from 'lucide-react';
 import { cn } from '../../lib/cn';
 import { childPath, kindOf, previewOf, type JsonValue } from './jsonPath';
@@ -28,8 +28,11 @@ interface NodeProps {
 }
 
 const copy = async (text: string, kind: 'value' | 'path', onCopyText: NodeProps['onCopyText']) => {
+  if (!navigator.clipboard?.writeText) {
+    return;
+  }
   try {
-    await navigator.clipboard?.writeText(text);
+    await navigator.clipboard.writeText(text);
     onCopyText?.(text, kind);
   } catch {
     // Clipboard can be denied (insecure context, permissions); copying is best-effort.
@@ -67,11 +70,19 @@ const CopyActions = ({ value, path, onCopyText }: Pick<NodeProps, 'value' | 'pat
   </span>
 );
 
-const JsonNode = ({ name, value, path, depth, expandDepth, pageSize, onCopyText }: NodeProps) => {
+const JsonNode = memo(({ name, value, path, depth, expandDepth, pageSize, onCopyText }: NodeProps) => {
   const kind = kindOf(value);
   const branch = kind === 'object' || kind === 'array';
   const [open, setOpen] = useState(depth < expandDepth);
-  const [limit, setLimit] = useState(pageSize);
+  const [prevExpandDepth, setPrevExpandDepth] = useState(expandDepth);
+  const [extraPages, setExtraPages] = useState(0);
+
+  if (expandDepth !== prevExpandDepth) {
+    setPrevExpandDepth(expandDepth);
+    setOpen(depth < expandDepth);
+  }
+
+  const limit = Math.max(1, pageSize) * (1 + extraPages);
 
   if (!branch) {
     return (
@@ -119,7 +130,7 @@ const JsonNode = ({ name, value, path, depth, expandDepth, pageSize, onCopyText 
           <ul className={styles.children}>
             {shown.map(([key, child]) => (
               <JsonNode
-                key={key}
+                key={`${String(key)}:${kindOf(child)}`}
                 name={key}
                 value={child}
                 path={childPath(path, key)}
@@ -131,7 +142,7 @@ const JsonNode = ({ name, value, path, depth, expandDepth, pageSize, onCopyText 
             ))}
             {entries.length > shown.length ? (
               <li className={styles.row}>
-                <button type="button" className={styles.more} onClick={() => setLimit(current => current + pageSize)}>
+                <button type="button" className={styles.more} onClick={() => setExtraPages(current => current + 1)}>
                   Show {Math.min(pageSize, entries.length - shown.length)} more of {entries.length - shown.length}
                 </button>
               </li>
@@ -144,24 +155,46 @@ const JsonNode = ({ name, value, path, depth, expandDepth, pageSize, onCopyText 
       ) : null}
     </li>
   );
-};
+});
+
+JsonNode.displayName = 'JsonNode';
 
 export const JsonViewer = forwardRef<HTMLDivElement, JsonViewerProps>(
-  ({ data, defaultExpandDepth = 1, pageSize = 50, rootLabel = '$', onCopyText, className, ...props }, ref) => (
-    <div ref={ref} data-slot="json-viewer" className={cn(styles.root, className)} {...props}>
-      <ul className={styles.children}>
-        <JsonNode
-          name={null}
-          value={data}
-          path={rootLabel}
-          depth={0}
-          expandDepth={defaultExpandDepth}
-          pageSize={pageSize}
-          onCopyText={onCopyText}
-        />
-      </ul>
-    </div>
-  )
+  ({ data, defaultExpandDepth = 1, pageSize = 50, rootLabel = '$', onCopyText, className, ...props }, ref) => {
+    const mountedRef = useRef(true);
+    const onCopyTextRef = useRef(onCopyText);
+
+    useEffect(() => {
+      onCopyTextRef.current = onCopyText;
+    }, [onCopyText]);
+
+    useEffect(() => () => {
+      mountedRef.current = false;
+    }, []);
+
+    const safeOnCopy = useCallback((text: string, kind: 'value' | 'path') => {
+      if (mountedRef.current) {
+        onCopyTextRef.current?.(text, kind);
+      }
+    }, []);
+
+    return (
+      <div ref={ref} data-slot="json-viewer" className={cn(styles.root, className)} {...props}>
+        <ul className={styles.children}>
+          <JsonNode
+            key={`${rootLabel}:${kindOf(data)}`}
+            name={null}
+            value={data}
+            path={rootLabel}
+            depth={0}
+            expandDepth={defaultExpandDepth}
+            pageSize={pageSize}
+            onCopyText={safeOnCopy}
+          />
+        </ul>
+      </div>
+    );
+  }
 );
 
 JsonViewer.displayName = 'JsonViewer';

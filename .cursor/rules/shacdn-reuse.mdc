@@ -7,11 +7,13 @@ alwaysApply: false
 
 When the user ports or consumes **shacdn** UI primitives in another React + Vite (or SPA) project:
 
-1. Read **`docs/INTEGRATION_GUIDE.md`** first — quick start, deps, Vite/Next.js, checklist.
-2. Prefer **`npm run shacdn:install -- <target-dir>`** or MCP **`install_to_project`** over hand-copying files.
-3. Prefer **shacdn MCP** tools (`get_integration_guide`, `get_design_system`, `get_component_bundle`) — see `.cursor/rules/shacdn-mcp.mdc`.
-4. Pick controls: **`docs/COMPONENTS_AI_REFERENCE.md`** (task → component), then **`docs/STYLE_GUIDE.md`** (tokens, patterns).
-5. Copy **`src/styles/`** (`globals.scss`, `variables.scss`, `theme.ts`, `theme-init.ts`) before individual components.
-6. Copy component folders **whole** (tsx + module.scss + sibling runtime files); respect internal deps (Modal→Dialog, DatePicker→Calendar, etc.).
-6. For landing layouts, use **`get_screen_pattern("sessy-landing")`** or mirror **`src/screens/SessyLanding/`**.
+1. Read **`docs/AI_AGENT_GUIDE.md`** and **`docs/INTEGRATION_GUIDE.md`** first — workflow, object composition rules, deps, Vite/Next.js, checklist.
+2. Prefer **shacdn MCP** low-token flow: `search_components` → `compose_components` → `get_component_contract` → `install_to_project` (or CLI **`npm run shacdn:install -- <target-dir> --components ...`**) over hand-copying files — see `.cursor/rules/shacdn-mcp.mdc`.
+3. Copy **`src/styles/`** (`globals.scss`, `variables.scss`, `theme.ts`, `theme-init.ts`) and `src/lib/cn.ts` before individual components, and import `./styles/theme-init` + `./styles/globals.scss` once in the app entry.
+4. Copy component folders **whole** (`Name.tsx` + `Name.module.scss` + sibling runtime files like `Modal/modalLayer.tsx`); respect internal deps (`Dialog`→`Modal`, `Select`/`DatePicker`→`Floating`, etc.). Never copy demo-only `Locale` or `SiteHeader`.
+5. Respect object composition & styling rules:
+   - Pass `asChild` on `*Trigger` components wrapping `<Button>`; pass `href` directly to `<Button>` for link CTAs.
+   - Keep child primitives (`Accordion`, `Table`, `ChartContainer`, `Calendar`, `Item` default, `Empty`, `CodeBlock`, `DataList`) borderless inside `Card` or `Dialog` (no box-in-box borders; separate sub-zones with `$muted` fills).
+   - Call `useToastActions()` in components that only trigger notifications; mount `<TooltipProvider>` above tooltips.
+6. For full-page reference layouts, inspect **`get_screen_pattern("finance-dashboard")`** or **`get_screen_pattern("sessy-landing")`**.
 7. After edits in the consumer project: **`npm run lint`** and **`npm run build`**.

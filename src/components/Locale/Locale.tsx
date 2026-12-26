@@ -144,12 +144,16 @@ export const LocaleProvider = ({ children, defaultLocale }: LocaleProviderProps)
       return;
     }
     let cancelled = false;
-    void loadLocaleMessages(locale).then(next => {
-      messageCache[locale] = next;
-      if (!cancelled) {
-        setMessages(next);
-      }
-    });
+    void loadLocaleMessages(locale)
+      .then(next => {
+        messageCache[locale] = next;
+        if (!cancelled) {
+          setMessages(next);
+        }
+      })
+      .catch(() => {
+        // Ignore chunk load failures and retain last loaded dictionary.
+      });
     return () => {
       cancelled = true;
     };
@@ -168,13 +172,15 @@ export const LocaleProvider = ({ children, defaultLocale }: LocaleProviderProps)
     syncDocumentLang(next);
   }, []);
 
+  const resolvedMessages = messageCache[locale] ?? messages;
+
   const value = useMemo(
     (): LocaleContextValue => ({
       locale,
       setLocale,
-      messages,
+      messages: resolvedMessages,
     }),
-    [locale, setLocale, messages]
+    [locale, setLocale, resolvedMessages]
   );
 
   return <LocaleContext.Provider value={value}>{children}</LocaleContext.Provider>;

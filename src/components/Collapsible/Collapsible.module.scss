@@ -22,13 +22,38 @@
   border-radius: $radius-sm;
 
   &:focus-visible {
-    outline: 2px solid $ring;
-    outline-offset: 2px;
+    outline: $focus-ring-width solid $ring;
+    outline-offset: $focus-ring-offset;
   }
 }
 
-.content {
+.contentWrapper {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows $transition-base,
+    opacity $transition-fast;
+}
+
+.contentOpen {
+  grid-template-rows: 1fr;
+  opacity: 1;
+
+  &:not([data-initial-open='true']) {
+    @starting-style {
+      grid-template-rows: 0fr;
+      opacity: 0;
+    }
+  }
+}
+
+.contentClip {
+  min-height: 0;
   overflow: hidden;
+}
+
+.content {
   font-size: $font-size-sm;
   color: $muted-foreground;
 }

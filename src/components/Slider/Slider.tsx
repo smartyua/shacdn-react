@@ -69,11 +69,21 @@ export const Slider = forwardRef<HTMLDivElement, SliderProps>(
     const activePointerId = useRef<number | null>(null);
 
     const currentValue = value !== undefined ? value : internalValue;
-    const percentage = ((currentValue - min) / (max - min)) * 100;
+    const currentValueRef = useRef(currentValue);
+    useEffect(() => {
+      currentValueRef.current = currentValue;
+    }, [currentValue]);
+
+    const ratio = max > min ? Math.max(0, Math.min(1, (currentValue - min) / (max - min))) : 0;
+    const percentage = ratio * 100;
 
     const commitValue = useCallback(
       (next: number) => {
         const clamped = snapToStep(next, min, max, step);
+        if (clamped === currentValueRef.current) {
+          return;
+        }
+        currentValueRef.current = clamped;
         if (value === undefined) {
           setInternalValue(clamped);
         }
@@ -83,26 +93,39 @@ export const Slider = forwardRef<HTMLDivElement, SliderProps>(
     );
 
     const updateValueFromPointer = useCallback(
-      (clientX: number) => {
+      (clientX: number, clientY: number) => {
         if (disabled || !trackRef.current) {
           return;
         }
 
         const rect = trackRef.current.getBoundingClientRect();
-        const percent = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+        const isVertical = orientation === 'vertical';
+        const span = isVertical ? rect.height : rect.width;
+        if (span <= 0) {
+          return;
+        }
+        const percent = isVertical
+          ? Math.max(0, Math.min(1, (rect.bottom - clientY) / span))
+          : Math.max(0, Math.min(1, (clientX - rect.left) / span));
         const rawValue = min + percent * (max - min);
         commitValue(rawValue);
       },
-      [commitValue, disabled, max, min]
+      [commitValue, disabled, max, min, orientation]
     );
 
     const stopDragging = useCallback((target: HTMLElement | null, pointerId?: number) => {
       isDragging.current = false;
       activePointerId.current = null;
-      if (target && pointerId !== undefined && target.hasPointerCapture(pointerId)) {
+      if (target && pointerId !== undefined && target.hasPointerCapture?.(pointerId)) {
         target.releasePointerCapture(pointerId);
       }
     }, []);
+
+    useEffect(() => {
+      if (disabled && isDragging.current) {
+        stopDragging(rootRef.current, activePointerId.current ?? undefined);
+      }
+    }, [disabled, stopDragging]);
 
     useEffect(() => {
       return () => {
@@ -120,8 +143,8 @@ export const Slider = forwardRef<HTMLDivElement, SliderProps>(
       e.preventDefault();
       isDragging.current = true;
       activePointerId.current = e.pointerId;
-      e.currentTarget.setPointerCapture(e.pointerId);
-      updateValueFromPointer(e.clientX);
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+      updateValueFromPointer(e.clientX, e.clientY);
     };
 
     const handlePointerMove = (e: PointerEvent<HTMLDivElement>) => {
@@ -129,7 +152,7 @@ export const Slider = forwardRef<HTMLDivElement, SliderProps>(
       if (e.defaultPrevented || !isDragging.current || activePointerId.current !== e.pointerId) {
         return;
       }
-      updateValueFromPointer(e.clientX);
+      updateValueFromPointer(e.clientX, e.clientY);
     };
 
     const handlePointerUp = (e: PointerEvent<HTMLDivElement>) => {
@@ -208,6 +231,7 @@ export const Slider = forwardRef<HTMLDivElement, SliderProps>(
         aria-disabled={disabled || undefined}
         tabIndex={disabled ? -1 : 0}
         data-slot="slider"
+        data-orientation={orientation}
         data-disabled={disabled ? '' : undefined}
         className={`${styles.slider} ${disabled ? styles.disabled : ''} ${className || ''}`}
         onKeyDown={handleKeyDown}
@@ -215,14 +239,19 @@ export const Slider = forwardRef<HTMLDivElement, SliderProps>(
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerCancel}
+        onLostPointerCapture={handlePointerCancel}
         {...props}
       >
         <div ref={trackRef} className={styles.track} data-slot="slider-track">
-          <div className={styles.range} style={{ width: `${percentage}%` }} data-slot="slider-range" />
+          <div
+            className={styles.range}
+            style={{ transform: orientation === 'vertical' ? `scaleY(${ratio})` : `scaleX(${ratio})` }}
+            data-slot="slider-range"
+          />
         </div>
         <div
           className={styles.thumb}
-          style={{ left: `${percentage}%` }}
+          style={orientation === 'vertical' ? { bottom: `${percentage}%` } : { left: `${percentage}%` }}
           data-slot="slider-thumb"
           aria-hidden="true"
         />

@@ -2,6 +2,7 @@ import {
   createContext,
   forwardRef,
   useContext,
+  useMemo,
   type HTMLAttributes,
   type LiHTMLAttributes,
   type OlHTMLAttributes,
@@ -49,20 +50,23 @@ export interface TimelineItemProps extends LiHTMLAttributes<HTMLLIElement> {
 }
 
 export const TimelineItem = forwardRef<HTMLLIElement, TimelineItemProps>(
-  ({ status = 'upcoming', className = '', children, ...props }, ref) => (
-    <TimelineItemContext.Provider value={{ status }}>
-      <li
-        ref={ref}
-        className={`${styles.item} ${styles[status]} ${className}`}
-        data-slot="timeline-item"
-        data-status={status}
-        aria-current={status === 'current' ? 'step' : undefined}
-        {...props}
-      >
-        {children}
-      </li>
-    </TimelineItemContext.Provider>
-  )
+  ({ status = 'upcoming', className = '', children, ...props }, ref) => {
+    const contextValue = useMemo(() => ({ status }), [status]);
+    return (
+      <TimelineItemContext.Provider value={contextValue}>
+        <li
+          ref={ref}
+          className={`${styles.item} ${styles[status]} ${className}`}
+          data-slot="timeline-item"
+          data-status={status}
+          aria-current={status === 'current' ? 'step' : undefined}
+          {...props}
+        >
+          {children}
+        </li>
+      </TimelineItemContext.Provider>
+    );
+  }
 );
 
 TimelineItem.displayName = 'TimelineItem';

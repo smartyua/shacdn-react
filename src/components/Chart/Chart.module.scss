@@ -5,10 +5,10 @@
   flex-direction: column;
   gap: $spacing-md;
   width: 100%;
-  padding: $spacing-md;
-  border: $border-width solid $border;
-  border-radius: $radius-lg;
-  background-color: $card;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background-color: transparent;
 }
 
 .bare {
@@ -63,7 +63,7 @@
 }
 
 .label {
-  font-size: 10px;
+  font-size: $font-size-xs;
   fill: $muted-foreground;
 }
 
@@ -84,7 +84,7 @@
 .legendSwatch {
   width: 0.5rem;
   height: 0.5rem;
-  border-radius: 2px;
+  border-radius: $radius-xs;
   background-color: var(--chart-color, #{$primary});
 }
 
@@ -163,13 +163,13 @@
 }
 
 .tick {
-  font-size: 10px;
+  font-size: $font-size-xs;
   fill: $muted-foreground;
   font-variant-numeric: tabular-nums;
 }
 
 .endLabel {
-  font-size: 11px;
+  font-size: $font-size-xs;
   font-weight: 600;
   fill: $foreground;
   font-variant-numeric: tabular-nums;

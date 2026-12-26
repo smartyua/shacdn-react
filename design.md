@@ -25,12 +25,14 @@ Color schemes (`blue`, `green`, `purple`, `orange`, `rose`) only recolor `--prim
 4. Each component is a folder: `Name.tsx` + `Name.module.scss`. Copy the pair. Keep `forwardRef`, `displayName`, and `styles[variant]` class mapping.
 5. Compose with existing primitives. Do not restyle a `Button` into a new control.
 6. Focus is `:focus-visible` only: `outline: $focus-ring-width solid $ring; outline-offset: $focus-ring-offset`.
-7. Disabled controls: `pointer-events: none; opacity: 0.5`. Invalid fields: `border-color: $destructive` when `aria-invalid="true"`.
+7. Disabled controls: `cursor: not-allowed; opacity: 0.5` on native `<button>`, `<input>`, `<textarea>`, and `<select>` (do not set `pointer-events: none` on native disabled controls — it breaks `userEvent` disabled click tests); use `pointer-events: none; opacity: 0.5` only on non-native `aria-disabled="true"` wrappers. Invalid fields: `border-color: $destructive` when `aria-invalid="true"`.
 8. Icons are `lucide-react`, 1rem (16px) inside controls, 1.25rem in alerts. Do not introduce another icon set.
 9. External and in-app CTAs that navigate use `Button` with `href` (it renders an anchor). Do not wrap a button in an `<a>`.
 10. Do not copy demo chrome (`Locale`, `SiteHeader`) into consumer apps.
 11. A link drawn as a button (`Button` with `href` in `default`, `secondary`, `outline`, `ghost`, or `destructive`, and any other anchor using button chrome) has `text-decoration: none` at rest, on hover, and on focus. Do not underline it.
 12. A text link — a prose `<a>`, or `Button` with `variant="link"` — changes `color` on `:hover`. Resting color is `$primary`, hover color is `$muted-foreground`, transition is `color $transition-fast`. An underline may stay. Removing the underline does not replace the color change.
+13. Border restraint (no box-in-box): `Card`, `DialogContent`, `DrawerContent`, `PopoverContent`, and `ResizablePanelGroup` own the outer border. Child primitives (`Accordion`, `Table`, `FinancialTable`, `ChartContainer`, `Calendar`, `Item` default, `Empty`, `CodeBlock`, `DataList`, `ToggleGroup`, `Toolbar`, `Pagination`) are borderless by default — never wrap them in an extra bordered `<div>` inside a card or modal; separate inner zones with `$muted` fills (`Item variant="muted"`) or spacing.
+14. Trigger polymorphism (`asChild`): When `Button` opens `DropdownMenu`, `Popover`, `Tooltip`, `HoverCard`, or `Collapsible`, pass `asChild` on `*Trigger` so `<Button>` renders the single DOM `<button>` and keeps its variant chrome.
 
 ## Color
 
@@ -161,6 +163,7 @@ Sticky site header height is `$site-header-height` (2.75rem). Fixed side navigat
 
 - `Badge` variants: `default`, `secondary`, `outline`, `destructive`, `ghost`, `success`. Use `outline` or `secondary` for neutral metadata. Reserve `destructive` and `success` for real state.
 - `Alert` is inline and persistent. `Toast` is transient. Do not toast a field validation error.
+- Call `useToastActions()` (not `useToast()`) in components that only dispatch toasts so they do not re-render whenever a toast mounts or dismisses.
 - Errors sit next to the field (`FormMessage`) and set `aria-invalid`.
 - Empty states: one sentence of what is missing, one sentence of what to do, one primary action. No illustration unless the screen already uses one.
 
@@ -168,13 +171,17 @@ Sticky site header height is `$site-header-height` (2.75rem). Fixed side navigat
 
 | Token | Duration | Use |
 |---|---|---|
+| `$transition-press` | 100ms | Tactile `:active` scale/fill feedback on buttons |
 | `$transition-fast` | 120ms | Color, border, opacity on controls |
 | `$transition-base` | 180ms | Larger surface changes |
 | `$transition-slow` | 260ms | Rare, large layout |
-| `$overlay-enter` | 150ms spring | Dialog, drawer, menu enter |
-| `$overlay-exit` | 120ms standard | Overlay leave |
+| `$overlay-enter` | 150ms spring | Dialog, menu, popover enter (origin-aware via `--floating-transform-origin`) |
+| `$overlay-exit` | 120ms standard | Dialog / floating exit presence (`ModalPortal`) |
+| `$drawer-enter` / `$drawer-exit` | 220ms / 160ms | Drawer / Sheet enter & exit (`$ease-drawer`) |
 
-Easing: `$ease-standard` is `cubic-bezier(0.25, 0.1, 0.25, 1)`. Overlays use `$ease-spring` (`cubic-bezier(0.16, 1, 0.3, 1)`). Do not add bounce, long fades, or scroll-linked motion.
+Easing: `$ease-standard` is `cubic-bezier(0.25, 0.1, 0.25, 1)`. Overlays use `$ease-spring` (`cubic-bezier(0.16, 1, 0.3, 1)`), drawers use `$ease-drawer` (`cubic-bezier(0.32, 0.72, 0, 1)`). Do not write `transition: all`, bounce, long fades, or scroll-linked state loops.
+
+Keyboard-invoked command palettes (`CommandDialog`) pass `<Dialog instant>` so `⌘K` opens and closes with zero animation delay. Wrap app or toolbar subtrees in `<TooltipProvider>` so moving across adjacent triggers uses instant warm-handoff (`data-instant`). Collapsible disclosures animate height via CSS Grid `0fr -> 1fr` on an unpadded `.contentClip` wrapper.
 
 `prefers-reduced-motion: reduce` is already handled in `globals.scss` (durations collapse to ~0). New animations must still finish on their end keyframe so open overlays stay visible.
 

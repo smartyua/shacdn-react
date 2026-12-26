@@ -51,8 +51,8 @@
 }
 
 .toneInfo {
-  background-color: alpha($load, 16%);
-  color: $load;
+  background-color: alpha($chart-2, 16%);
+  color: $chart-2;
 }
 
 .toneWarning {
@@ -61,8 +61,8 @@
 }
 
 .toneCaution {
-  background-color: alpha($solar, 18%);
-  color: $solar;
+  background-color: alpha($chart-5, 18%);
+  color: $chart-5;
 }
 
 .kpiLabel {
@@ -379,8 +379,7 @@
   gap: $spacing-sm;
   padding: $spacing-sm;
   border-radius: $radius-md;
-  border: $border-width solid $border;
-  background-color: $card;
+  background-color: $muted;
   min-width: 0;
 }
 

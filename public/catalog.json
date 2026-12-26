@@ -852,6 +852,7 @@
         "Drawer",
         "DrawerContent",
         "DrawerHeader",
+        "DrawerFooter",
         "DrawerTitle",
         "DrawerDescription"
       ],
@@ -904,7 +905,12 @@
         "placeholder"
       ],
       "exports": [
-        "Empty"
+        "Empty",
+        "EmptyHeader",
+        "EmptyMedia",
+        "EmptyTitle",
+        "EmptyDescription",
+        "EmptyContent"
       ],
       "dependencies": [],
       "providers": [],
@@ -1212,13 +1218,17 @@
     {
       "name": "Item",
       "folder": "Item",
-      "description": "List item row pattern",
+      "description": "List item row pattern (borderless default, outline, or muted)",
       "tasks": [
         "list item",
         "row"
       ],
       "exports": [
-        "Item"
+        "Item",
+        "ItemMedia",
+        "ItemContent",
+        "ItemTitle",
+        "ItemDescription"
       ],
       "dependencies": [],
       "providers": [],
@@ -1936,6 +1946,7 @@
         "Sheet",
         "SheetContent",
         "SheetHeader",
+        "SheetFooter",
         "SheetTitle",
         "SheetDescription"
       ],
@@ -2315,6 +2326,7 @@
       "exports": [
         "ToastProvider",
         "useToast",
+        "useToastActions",
         "ToastItem",
         "ToastViewport",
         "ToastTitle",

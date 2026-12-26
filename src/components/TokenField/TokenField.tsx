@@ -31,6 +31,7 @@ export const TokenField = ({
 }: TokenFieldProps) => {
   const [internal, setInternal] = useState<string[]>(defaultValue);
   const [inputValue, setInputValue] = useState('');
+  const draftRef = useRef('');
   const inputRef = useRef<HTMLInputElement>(null);
 
   const tokens = valueControlled ?? internal;
@@ -48,12 +49,12 @@ export const TokenField = ({
   const commitToken = useCallback(
     (raw: string) => {
       const token = raw.trim();
+      draftRef.current = '';
+      setInputValue('');
       if (!token || tokens.includes(token)) {
-        setInputValue('');
         return;
       }
       updateTokens([...tokens, token]);
-      setInputValue('');
     },
     [tokens, updateTokens]
   );
@@ -68,19 +69,20 @@ export const TokenField = ({
   const onInputKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     if (delimiters.includes(e.key)) {
       e.preventDefault();
-      commitToken(inputValue);
+      commitToken(draftRef.current);
       return;
     }
 
-    if (e.key === 'Backspace' && inputValue === '' && tokens.length > 0) {
+    if (e.key === 'Backspace' && draftRef.current === '' && tokens.length > 0) {
       e.preventDefault();
       removeToken(tokens.length - 1);
     }
   };
 
   const onInputBlur = () => {
-    if (inputValue.trim()) {
-      commitToken(inputValue);
+    if (disabled) return;
+    if (draftRef.current.trim()) {
+      commitToken(draftRef.current);
     }
   };
 
@@ -125,7 +127,10 @@ export const TokenField = ({
         disabled={disabled}
         placeholder={tokens.length === 0 ? placeholder : undefined}
         aria-label={ariaLabel}
-        onChange={e => setInputValue(e.target.value)}
+        onChange={e => {
+          draftRef.current = e.target.value;
+          setInputValue(e.target.value);
+        }}
         onKeyDown={onInputKeyDown}
         onBlur={onInputBlur}
         data-slot="token-field-input"

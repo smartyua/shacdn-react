@@ -11,6 +11,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
+import { prefersReducedMotion } from '../../lib/prefersReducedMotion';
 import styles from './Toast.module.scss';
 
 export interface ToastProps extends HTMLAttributes<HTMLDivElement> {
@@ -28,6 +29,7 @@ interface Toast {
   variant?: 'default' | 'destructive';
   duration?: number;
   position?: ToastPosition;
+  closing?: boolean;
 }
 
 interface ToastContextType {
@@ -46,17 +48,29 @@ interface ToastStore {
   getToasts: () => Toast[];
   addToast: (toast: Omit<Toast, 'id'>) => void;
   removeToast: (id: string) => void;
+  setPointerPaused: (id: string, paused: boolean) => void;
+  setFocusPaused: (id: string, paused: boolean) => void;
   dispose: () => void;
 }
 
 const DEFAULT_TOAST_DURATION = 5000;
+const TOAST_EXIT_MS = 160;
+const MAX_TIMEOUT_MS = 2_147_483_647;
+let nextToastSeq = 0;
 
-const createToastId = (): string => Math.random().toString(36).substring(7);
+const createToastId = (): string => {
+  nextToastSeq += 1;
+  return `toast-${nextToastSeq}`;
+};
 
 const createToastStore = (): ToastStore => {
   let toasts: Toast[] = [];
   const listeners = new Set<() => void>();
   const timers = new Map<string, ReturnType<typeof setTimeout>>();
+  const exitTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  const remainingMs = new Map<string, { remaining: number; startedAt: number }>();
+  const pointerPaused = new Set<string>();
+  const focusPaused = new Set<string>();
 
   const emit = (): void => {
     listeners.forEach((listener) => listener());
@@ -70,28 +84,112 @@ const createToastStore = (): ToastStore => {
     }
   };
 
-  const removeToast = (id: string): void => {
+  const clearExitTimer = (id: string): void => {
+    const timer = exitTimers.get(id);
+    if (timer !== undefined) {
+      clearTimeout(timer);
+      exitTimers.delete(id);
+    }
+  };
+
+  const finalizeRemove = (id: string): void => {
+    clearTimer(id);
+    clearExitTimer(id);
+    remainingMs.delete(id);
+    pointerPaused.delete(id);
+    focusPaused.delete(id);
     if (!toasts.some((toast) => toast.id === id)) {
       return;
     }
-
-    clearTimer(id);
     toasts = toasts.filter((toast) => toast.id !== id);
     emit();
   };
 
-  const scheduleDismiss = (id: string, duration: number): void => {
-    if (duration <= 0) {
+  const removeToast = (id: string): void => {
+    const target = toasts.find((toast) => toast.id === id);
+    if (!target || target.closing) {
       return;
     }
 
     clearTimer(id);
+    remainingMs.delete(id);
+    pointerPaused.delete(id);
+    focusPaused.delete(id);
+
+    if (prefersReducedMotion()) {
+      finalizeRemove(id);
+      return;
+    }
+
+    toasts = toasts.map((toast) => (toast.id === id ? { ...toast, closing: true } : toast));
+    emit();
+    exitTimers.set(
+      id,
+      setTimeout(() => {
+        finalizeRemove(id);
+      }, TOAST_EXIT_MS),
+    );
+  };
+
+  const scheduleDismiss = (id: string, duration: number): void => {
+    if (duration <= 0 || !Number.isFinite(duration)) {
+      return;
+    }
+
+    const safeDuration = Math.min(duration, MAX_TIMEOUT_MS);
+    clearTimer(id);
+    remainingMs.set(id, { remaining: safeDuration, startedAt: Date.now() });
     timers.set(
       id,
       setTimeout(() => {
         removeToast(id);
-      }, duration),
+      }, safeDuration),
     );
+  };
+
+  const pauseToast = (id: string): void => {
+    const meta = remainingMs.get(id);
+    if (!meta || !timers.has(id)) {
+      return;
+    }
+    clearTimer(id);
+    const elapsed = Date.now() - meta.startedAt;
+    remainingMs.set(id, {
+      remaining: Math.max(400, meta.remaining - elapsed),
+      startedAt: Date.now(),
+    });
+  };
+
+  const resumeToastIfIdle = (id: string): void => {
+    if (pointerPaused.has(id) || focusPaused.has(id)) {
+      return;
+    }
+    const meta = remainingMs.get(id);
+    const target = toasts.find((toast) => toast.id === id);
+    if (!meta || !target || target.closing || timers.has(id)) {
+      return;
+    }
+    scheduleDismiss(id, meta.remaining);
+  };
+
+  const setPointerPaused = (id: string, paused: boolean): void => {
+    if (paused) {
+      pointerPaused.add(id);
+      pauseToast(id);
+    } else {
+      pointerPaused.delete(id);
+      resumeToastIfIdle(id);
+    }
+  };
+
+  const setFocusPaused = (id: string, paused: boolean): void => {
+    if (paused) {
+      focusPaused.add(id);
+      pauseToast(id);
+    } else {
+      focusPaused.delete(id);
+      resumeToastIfIdle(id);
+    }
   };
 
   const addToast = (toast: Omit<Toast, 'id'>): void => {
@@ -104,6 +202,11 @@ const createToastStore = (): ToastStore => {
   const dispose = (): void => {
     timers.forEach((timer) => clearTimeout(timer));
     timers.clear();
+    exitTimers.forEach((timer) => clearTimeout(timer));
+    exitTimers.clear();
+    remainingMs.clear();
+    pointerPaused.clear();
+    focusPaused.clear();
     toasts = [];
     listeners.clear();
   };
@@ -118,6 +221,8 @@ const createToastStore = (): ToastStore => {
     getToasts: () => toasts,
     addToast,
     removeToast,
+    setPointerPaused,
+    setFocusPaused,
     dispose,
   };
 };
@@ -210,6 +315,15 @@ export const ToastViewport: FC = () => {
               key={toast.id}
               variant={toast.variant}
               position={toast.position}
+              data-state={toast.closing ? 'closing' : 'open'}
+              onPointerEnter={() => store.setPointerPaused(toast.id, true)}
+              onPointerLeave={() => store.setPointerPaused(toast.id, false)}
+              onFocus={() => store.setFocusPaused(toast.id, true)}
+              onBlur={(event) => {
+                if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+                  store.setFocusPaused(toast.id, false);
+                }
+              }}
               onClose={() => store.removeToast(toast.id)}
             >
               {toast.title ? <ToastTitle>{toast.title}</ToastTitle> : null}

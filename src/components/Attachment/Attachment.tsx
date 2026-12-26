@@ -200,12 +200,23 @@ export const AttachmentTrigger = forwardRef<
   const classes = cx(styles.trigger, className);
 
   if (asChild && isValidElement(children)) {
-    const child = children as ReactElement<{ className?: string }>;
+    const child = children as ReactElement<{
+      className?: string;
+      ref?: Ref<HTMLButtonElement | HTMLAnchorElement>;
+    }>;
+    const childRef = child.props.ref;
+    const mergedRef = (node: HTMLButtonElement | HTMLAnchorElement | null) => {
+      for (const r of [ref, childRef]) {
+        if (typeof r === 'function') r(node);
+        else if (r) (r as { current: HTMLButtonElement | HTMLAnchorElement | null }).current = node;
+      }
+    };
     return cloneElement(child, {
       ...props,
+      ref: mergedRef,
       className: cx(classes, child.props.className),
       ...( { 'data-slot': 'attachment-trigger' } as Record<string, string> ),
-    });
+    } as Record<string, unknown>);
   }
 
   if (href !== undefined) {

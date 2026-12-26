@@ -46,7 +46,12 @@ export const MultiSelect = ({
   const triggerRef = useRef<HTMLButtonElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
 
+  if (disabled && open) {
+    setOpen(false);
+  }
+
   const selected = valueControlled ?? internal;
+  const selectedSet = useMemo(() => new Set(selected), [selected]);
 
   const optionMap = useMemo(
     () => new Map(options.map(o => [o.value, o])),
@@ -116,11 +121,28 @@ export const MultiSelect = ({
     [options]
   );
 
+  const findNextEnabledIndex = (start: number, step: 1 | -1): number => {
+    const len = options.length;
+    if (len === 0) return -1;
+    for (let offset = 0; offset < len; offset += 1) {
+      const idx = (((start + offset * step) % len) + len) % len;
+      if (!options[idx]?.disabled) return idx;
+    }
+    return -1;
+  };
+
   const resolvedActiveIndex =
-    activeIndex >= 0 && activeIndex < options.length ? activeIndex : options.length > 0 ? 0 : -1;
+    activeIndex >= 0 && activeIndex < options.length && !options[activeIndex]?.disabled
+      ? activeIndex
+      : findNextEnabledIndex(0, 1);
 
   const onTriggerKeyDown = (e: KeyboardEvent<HTMLButtonElement>) => {
     if (disabled) {
+      return;
+    }
+
+    if (e.key === 'Tab' && open) {
+      close();
       return;
     }
 
@@ -134,12 +156,11 @@ export const MultiSelect = ({
       e.preventDefault();
       if (!open) {
         setOpen(true);
-        setActiveIndex(options.length > 0 ? 0 : -1);
+        setActiveIndex(findNextEnabledIndex(0, 1));
         return;
       }
-      if (options.length > 0) {
-        setActiveIndex(prev => (prev + 1) % options.length);
-      }
+      const next = findNextEnabledIndex(resolvedActiveIndex < 0 ? 0 : resolvedActiveIndex + 1, 1);
+      if (next >= 0) setActiveIndex(next);
       return;
     }
 
@@ -147,12 +168,14 @@ export const MultiSelect = ({
       e.preventDefault();
       if (!open) {
         setOpen(true);
-        setActiveIndex(options.length > 0 ? options.length - 1 : -1);
+        setActiveIndex(findNextEnabledIndex(options.length - 1, -1));
         return;
       }
-      if (options.length > 0) {
-        setActiveIndex(prev => (prev <= 0 ? options.length - 1 : prev - 1));
-      }
+      const next = findNextEnabledIndex(
+        resolvedActiveIndex <= 0 ? options.length - 1 : resolvedActiveIndex - 1,
+        -1
+      );
+      if (next >= 0) setActiveIndex(next);
       return;
     }
 
@@ -166,6 +189,11 @@ export const MultiSelect = ({
   };
 
   const onListKeyDown = (e: KeyboardEvent<HTMLUListElement>) => {
+    if (e.key === 'Tab') {
+      close();
+      return;
+    }
+
     if (e.key === 'Escape') {
       e.preventDefault();
       close();
@@ -175,17 +203,18 @@ export const MultiSelect = ({
 
     if (e.key === 'ArrowDown') {
       e.preventDefault();
-      if (options.length > 0) {
-        setActiveIndex(prev => (prev + 1) % options.length);
-      }
+      const next = findNextEnabledIndex(resolvedActiveIndex < 0 ? 0 : resolvedActiveIndex + 1, 1);
+      if (next >= 0) setActiveIndex(next);
       return;
     }
 
     if (e.key === 'ArrowUp') {
       e.preventDefault();
-      if (options.length > 0) {
-        setActiveIndex(prev => (prev <= 0 ? options.length - 1 : prev - 1));
-      }
+      const next = findNextEnabledIndex(
+        resolvedActiveIndex <= 0 ? options.length - 1 : resolvedActiveIndex - 1,
+        -1
+      );
+      if (next >= 0) setActiveIndex(next);
       return;
     }
 
@@ -274,7 +303,7 @@ export const MultiSelect = ({
             {...floatingProps}
           >
             {options.map((opt, index) => {
-              const isSelected = selected.includes(opt.value);
+              const isSelected = selectedSet.has(opt.value);
               const isActive = index === resolvedActiveIndex;
               return (
                 <li key={opt.value} role="presentation">
@@ -286,6 +315,11 @@ export const MultiSelect = ({
                     aria-disabled={opt.disabled || undefined}
                     disabled={opt.disabled}
                     className={`${styles.option} ${isActive ? styles.optionActive : ''} ${opt.disabled ? styles.optionDisabled : ''}`}
+                    onPointerMove={() => {
+                      if (!opt.disabled && activeIndex !== index) {
+                        setActiveIndex(index);
+                      }
+                    }}
                     onMouseDown={e => {
                       e.preventDefault();
                       if (!opt.disabled) {

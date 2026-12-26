@@ -1,6 +1,8 @@
 import {
   createContext,
   forwardRef,
+  memo,
+  useCallback,
   useContext,
   useEffect,
   useLayoutEffect,
@@ -384,7 +386,7 @@ const MonthView = () => {
   );
 };
 
-const EventBlock = ({
+const EventBlock = memo(({
   event,
   column,
   count,
@@ -449,17 +451,26 @@ const EventBlock = ({
       {movable ? <span data-resize aria-hidden className={styles.resize} /> : null}
     </div>
   );
-};
+});
+
+EventBlock.displayName = 'EventBlock';
 
 const TimeGrid = () => {
   const schedule = useSchedule();
   const { days, events, holidays, timeFormat, dayStartHour, today, nowMinutes, labels, canCreate, canMove, selectEvent, selectHoliday, selectSlot, commitEvent, setDate, setView, date } = schedule;
   const scrollRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
+  const bodyRectRef = useRef<DOMRect | null>(null);
   const dragRef = useRef<DragState | null>(null);
+  const activePointerIdRef = useRef<number | null>(null);
   const originRef = useRef<{ x: number; y: number } | null>(null);
   const suppressClick = useRef(false);
+  const suppressTimerRef = useRef<number | undefined>(undefined);
   const [drag, setDrag] = useState<DragState | null>(null);
+
+  useEffect(() => () => {
+    window.clearTimeout(suppressTimerRef.current);
+  }, []);
 
   const updateDrag = (next: DragState | null) => {
     dragRef.current = next;
@@ -493,8 +504,8 @@ const TimeGrid = () => {
   );
   const laneCount = Math.max(1, ...allDay.map(column => column.holidays.length + column.events.length));
 
-  const pointToSlot = (clientX: number, clientY: number) => {
-    const rect = bodyRef.current?.getBoundingClientRect();
+  const pointToSlot = (clientX: number, clientY: number, cachedRect?: DOMRect | null) => {
+    const rect = cachedRect ?? bodyRef.current?.getBoundingClientRect();
     if (!rect || rect.width === 0 || days.length === 0) return { dayIndex: 0, minutes: 0 };
     return {
       dayIndex: clamp(Math.floor((clientX - rect.left) / (rect.width / days.length)), 0, days.length - 1),
@@ -503,17 +514,27 @@ const TimeGrid = () => {
   };
 
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (event.button !== 0) return;
+    if (event.button !== 0 || activePointerIdRef.current !== null) return;
     const target = event.target as Element;
     const eventEl = target.closest<HTMLElement>('[data-event-id]');
-    const slot = pointToSlot(event.clientX, event.clientY);
+    bodyRectRef.current = bodyRef.current?.getBoundingClientRect() ?? null;
+    const slot = pointToSlot(event.clientX, event.clientY, bodyRectRef.current);
     originRef.current = { x: event.clientX, y: event.clientY };
 
     if (eventEl) {
-      if (!canMove || eventEl.dataset.locked === 'true') return;
+      if (!canMove || eventEl.dataset.locked === 'true') {
+        originRef.current = null;
+        bodyRectRef.current = null;
+        return;
+      }
       const current = events.find(item => item.id === eventEl.dataset.eventId);
-      if (!current) return;
-      event.currentTarget.setPointerCapture(event.pointerId);
+      if (!current) {
+        originRef.current = null;
+        bodyRectRef.current = null;
+        return;
+      }
+      activePointerIdRef.current = event.pointerId;
+      event.currentTarget.setPointerCapture?.(event.pointerId);
       updateDrag({
         type: target.closest('[data-resize]') ? 'resize' : 'move',
         eventId: current.id,
@@ -526,40 +547,68 @@ const TimeGrid = () => {
       return;
     }
 
-    if (!canCreate) return;
-    event.currentTarget.setPointerCapture(event.pointerId);
+    if (!canCreate) {
+      originRef.current = null;
+      bodyRectRef.current = null;
+      return;
+    }
+    activePointerIdRef.current = event.pointerId;
+    event.currentTarget.setPointerCapture?.(event.pointerId);
     const anchor = snap(slot.minutes - 15 / 2);
     updateDrag({ type: 'create', dayIndex: slot.dayIndex, anchor, current: anchor, moved: false });
   };
 
   const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (activePointerIdRef.current !== event.pointerId) return;
     const current = dragRef.current;
     const origin = originRef.current;
     if (!current || !origin) return;
     const moved = current.moved || Math.hypot(event.clientX - origin.x, event.clientY - origin.y) > DRAG_THRESHOLD;
     if (!moved) return;
-    const slot = pointToSlot(event.clientX, event.clientY);
+    const slot = pointToSlot(event.clientX, event.clientY, bodyRectRef.current);
     if (current.type === 'create') {
-      updateDrag({ ...current, moved, current: snap(slot.minutes) });
+      const nextCurrent = snap(slot.minutes);
+      if (current.moved === moved && current.current === nextCurrent) return;
+      updateDrag({ ...current, moved, current: nextCurrent });
       return;
     }
     if (current.type === 'move') {
       const length = current.end - current.start;
       const start = clamp(snap(slot.minutes - current.grabOffset), 0, 1440 - length);
-      updateDrag({ ...current, moved, dayIndex: slot.dayIndex, start, end: start + length });
+      const end = start + length;
+      if (current.moved === moved && current.dayIndex === slot.dayIndex && current.start === start && current.end === end) {
+        return;
+      }
+      updateDrag({ ...current, moved, dayIndex: slot.dayIndex, start, end });
       return;
     }
-    updateDrag({ ...current, moved, end: clamp(snap(slot.minutes), current.start + MIN_EVENT_MINUTES, 1440) });
+    const nextEnd = clamp(snap(slot.minutes), current.start + MIN_EVENT_MINUTES, 1440);
+    if (current.moved === moved && current.end === nextEnd) return;
+    updateDrag({ ...current, moved, end: nextEnd });
   };
 
-  const onPointerUp = () => {
-    const current = dragRef.current;
+  const cancelDrag = (event?: ReactPointerEvent<HTMLDivElement>) => {
+    if (event && activePointerIdRef.current !== null && activePointerIdRef.current !== event.pointerId) {
+      return;
+    }
+    activePointerIdRef.current = null;
     originRef.current = null;
+    bodyRectRef.current = null;
+    updateDrag(null);
+  };
+
+  const onPointerUp = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (activePointerIdRef.current !== event.pointerId) return;
+    const current = dragRef.current;
+    activePointerIdRef.current = null;
+    originRef.current = null;
+    bodyRectRef.current = null;
     updateDrag(null);
     if (!current) return;
     if (current.type === 'create' || current.moved) {
       suppressClick.current = true;
-      window.setTimeout(() => {
+      window.clearTimeout(suppressTimerRef.current);
+      suppressTimerRef.current = window.setTimeout(() => {
         suppressClick.current = false;
       }, 0);
     }
@@ -599,7 +648,17 @@ const TimeGrid = () => {
   const todayIndex = days.indexOf(today);
 
   return (
-    <div ref={scrollRef} className={styles.scroller} tabIndex={0} aria-label={labels.timeGrid}>
+    <div
+      ref={scrollRef}
+      className={styles.scroller}
+      tabIndex={0}
+      aria-label={labels.timeGrid}
+      onScroll={() => {
+        if (dragRef.current) {
+          bodyRectRef.current = bodyRef.current?.getBoundingClientRect() ?? null;
+        }
+      }}
+    >
       <div className={styles.gridFrame}>
         <div className={styles.stickyHead}>
           <div className={styles.dayHead}>
@@ -685,10 +744,8 @@ const TimeGrid = () => {
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
-            onPointerCancel={() => {
-              originRef.current = null;
-              updateDrag(null);
-            }}
+            onPointerCancel={cancelDrag}
+            onLostPointerCapture={cancelDrag}
             onClick={event => {
               if (suppressClick.current) {
                 suppressClick.current = false;
@@ -743,10 +800,19 @@ const TimeGrid = () => {
 const useControllable = <T,>(controlled: T | undefined, defaultValue: T, onChange?: (next: T) => void) => {
   const [internal, setInternal] = useState(defaultValue);
   const current = controlled !== undefined ? controlled : internal;
-  const set = (next: T) => {
-    if (controlled === undefined) setInternal(next);
-    onChange?.(next);
-  };
+  const controlledRef = useRef(controlled);
+  const onChangeRef = useRef(onChange);
+
+  useLayoutEffect(() => {
+    controlledRef.current = controlled;
+    onChangeRef.current = onChange;
+  }, [controlled, onChange]);
+
+  const set = useCallback((next: T) => {
+    if (controlledRef.current === undefined) setInternal(next);
+    onChangeRef.current?.(next);
+  }, []);
+
   return [current, set] as const;
 };
 
@@ -779,18 +845,26 @@ export const ScheduleCalendar = forwardRef<HTMLDivElement, ScheduleCalendarProps
     },
     ref,
   ) => {
-    const labels = { ...DEFAULT_LABELS, ...labelsProp };
+    const labels = useMemo<ScheduleCalendarLabels>(
+      () => ({ ...DEFAULT_LABELS, ...labelsProp }),
+      [labelsProp],
+    );
     const [clock, setClock] = useState(() => new Date());
     const [date, setDate] = useControllable(dateProp, defaultDate ?? toKey(clock), onDateChange);
     const [view, setView] = useControllable(viewProp, defaultView, onViewChange);
+    const eventsRef = useRef(events);
+    useLayoutEffect(() => {
+      eventsRef.current = events;
+    }, [events]);
     const [selectedId, setSelectedId] = useControllable<string | null>(selectedProp, null, next => {
-      onEventSelect?.(next ? events.find(item => item.id === next) ?? null : null);
+      onEventSelect?.(next ? eventsRef.current.find(item => item.id === next) ?? null : null);
     });
 
     useEffect(() => {
+      if (view === 'month') return undefined;
       const timer = window.setInterval(() => setClock(new Date()), 60_000);
       return () => window.clearInterval(timer);
-    }, []);
+    }, [view]);
 
     const normalized = useMemo(() => events.map(normalizeEvent), [events]);
     const days = useMemo(() => {
@@ -822,60 +896,119 @@ export const ScheduleCalendar = forwardRef<HTMLDivElement, ScheduleCalendarProps
       }
     }, [view, date, weekStartsOn, days]);
 
-    const selectEvent = (event: ScheduleEvent | null) => setSelectedId(event?.id ?? null);
-    const selectedEvent = normalized.find(event => event.id === selectedId) ?? null;
-    const canDelete = Boolean(selectedEvent) && !readOnly && Boolean(onEventDelete);
-    const deleteSelected = () => {
-      if (!selectedEvent || readOnly || !onEventDelete) return;
-      onEventDelete(selectedEvent);
-      selectEvent(null);
-    };
-    const step = (direction: -1 | 1) => {
-      switch (view) {
-        case 'day':
-          setDate(addDays(date, direction));
-          return;
-        case 'week':
-          setDate(addDays(date, direction * 7));
-          return;
-        case 'month':
-          setDate(addMonths(date, direction));
-          return;
-        default: {
-          const exhaustive: never = view;
-          return exhaustive;
-        }
-      }
-    };
+    const onHolidaySelectRef = useRef(onHolidaySelect);
+    const onSlotSelectRef = useRef(onSlotSelect);
+    const onEventChangeRef = useRef(onEventChange);
+    const onEventDeleteRef = useRef(onEventDelete);
 
-    const context: ScheduleContextValue = {
-      date,
-      setDate,
-      view,
-      setView,
-      days,
-      events: normalized,
-      holidays,
-      weekStartsOn,
-      timeFormat,
-      showWeekends,
-      dayStartHour,
-      today: toKey(clock),
-      nowMinutes: clock.getHours() * 60 + clock.getMinutes(),
-      selectedEventId: selectedId,
-      selectEvent,
-      selectHoliday: holiday => onHolidaySelect?.(holiday),
-      selectSlot: slot => onSlotSelect?.(slot),
-      commitEvent: event => onEventChange?.(event),
-      canCreate: !readOnly && Boolean(onSlotSelect),
-      canMove: !readOnly && Boolean(onEventChange),
-      canDelete,
-      deleteSelected,
-      labels,
-      heading,
-      step,
-      goToday: () => setDate(toKey(new Date())),
-    };
+    useEffect(() => {
+      onHolidaySelectRef.current = onHolidaySelect;
+      onSlotSelectRef.current = onSlotSelect;
+      onEventChangeRef.current = onEventChange;
+      onEventDeleteRef.current = onEventDelete;
+    }, [onHolidaySelect, onSlotSelect, onEventChange, onEventDelete]);
+
+    const selectEvent = useCallback((event: ScheduleEvent | null) => setSelectedId(event?.id ?? null), [setSelectedId]);
+    const selectHoliday = useCallback((holiday: ScheduleHoliday) => onHolidaySelectRef.current?.(holiday), []);
+    const selectSlot = useCallback((slot: ScheduleSlot) => onSlotSelectRef.current?.(slot), []);
+    const commitEvent = useCallback((event: ScheduleEvent) => onEventChangeRef.current?.(event), []);
+    const goToday = useCallback(() => setDate(toKey(new Date())), [setDate]);
+
+    const selectedEvent = useMemo(
+      () => normalized.find(event => event.id === selectedId) ?? null,
+      [normalized, selectedId],
+    );
+    const canDelete = Boolean(selectedEvent) && !readOnly && Boolean(onEventDelete);
+    const deleteSelected = useCallback(() => {
+      if (!selectedEvent || readOnly || !onEventDeleteRef.current) return;
+      onEventDeleteRef.current(selectedEvent);
+      selectEvent(null);
+    }, [selectedEvent, readOnly, selectEvent]);
+
+    const step = useCallback(
+      (direction: -1 | 1) => {
+        switch (view) {
+          case 'day':
+            setDate(addDays(date, direction));
+            return;
+          case 'week':
+            setDate(addDays(date, direction * 7));
+            return;
+          case 'month':
+            setDate(addMonths(date, direction));
+            return;
+          default: {
+            const exhaustive: never = view;
+            return exhaustive;
+          }
+        }
+      },
+      [view, date, setDate],
+    );
+
+    const today = toKey(clock);
+    const nowMinutes = clock.getHours() * 60 + clock.getMinutes();
+    const canCreate = !readOnly && Boolean(onSlotSelect);
+    const canMove = !readOnly && Boolean(onEventChange);
+
+    const context = useMemo<ScheduleContextValue>(
+      () => ({
+        date,
+        setDate,
+        view,
+        setView,
+        days,
+        events: normalized,
+        holidays,
+        weekStartsOn,
+        timeFormat,
+        showWeekends,
+        dayStartHour,
+        today,
+        nowMinutes,
+        selectedEventId: selectedId,
+        selectEvent,
+        selectHoliday,
+        selectSlot,
+        commitEvent,
+        canCreate,
+        canMove,
+        canDelete,
+        deleteSelected,
+        labels,
+        heading,
+        step,
+        goToday,
+      }),
+      [
+        date,
+        setDate,
+        view,
+        setView,
+        days,
+        normalized,
+        holidays,
+        weekStartsOn,
+        timeFormat,
+        showWeekends,
+        dayStartHour,
+        today,
+        nowMinutes,
+        selectedId,
+        selectEvent,
+        selectHoliday,
+        selectSlot,
+        commitEvent,
+        canCreate,
+        canMove,
+        canDelete,
+        deleteSelected,
+        labels,
+        heading,
+        step,
+        goToday,
+      ],
+    );
 
     const handleKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
       onKeyDown?.(event);

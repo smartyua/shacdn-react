@@ -50,15 +50,17 @@ export const Scrollspy = ({
 }: ScrollspyProps) => {
   const [activeId, setActiveId] = useState<string | null>(null);
   const targetsRef = useRef<Map<string, Element>>(new Map());
+  const visibleIdsRef = useRef<Set<string>>(new Set());
   const observerRef = useRef<IntersectionObserver | null>(null);
 
   const registerTarget = useCallback((id: string, element: Element | null) => {
     const observer = observerRef.current;
     const existing = targetsRef.current.get(id);
 
-    if (existing && observer) {
-      observer.unobserve(existing);
+    if (existing) {
+      observer?.unobserve(existing);
       targetsRef.current.delete(id);
+      visibleIdsRef.current.delete(id);
     }
 
     if (element) {
@@ -68,17 +70,38 @@ export const Scrollspy = ({
   }, []);
 
   useEffect(() => {
+    const visibleIds = visibleIdsRef.current;
+    visibleIds.clear();
+
     const observer = new IntersectionObserver(
       entries => {
-        const visible = entries.filter(entry => entry.isIntersecting);
-        if (visible.length === 0) {
+        for (const entry of entries) {
+          const id = entry.target.id;
+          if (!id) continue;
+          if (entry.isIntersecting) {
+            visibleIds.add(id);
+          } else {
+            visibleIds.delete(id);
+          }
+        }
+
+        if (visibleIds.size === 0) {
           return;
         }
 
-        visible.sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
-        const topEntry = visible[0];
-        if (topEntry?.target.id) {
-          setActiveId(topEntry.target.id);
+        let topId: string | null = null;
+        let topY = Number.POSITIVE_INFINITY;
+        targetsRef.current.forEach((element, id) => {
+          if (!visibleIds.has(id)) return;
+          const y = element.getBoundingClientRect().top;
+          if (y < topY) {
+            topY = y;
+            topId = id;
+          }
+        });
+
+        if (topId) {
+          setActiveId(prev => (prev === topId ? prev : topId));
         }
       },
       { root: null, rootMargin, threshold: [0, 0.1, 0.25, 0.5, 0.75, 1] }
@@ -90,6 +113,7 @@ export const Scrollspy = ({
     return () => {
       observer.disconnect();
       observerRef.current = null;
+      visibleIds.clear();
     };
   }, [rootMargin]);
 

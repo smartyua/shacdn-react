@@ -33,6 +33,7 @@ export interface DialogProps extends HTMLAttributes<HTMLDivElement> {
   open?: boolean;
   defaultOpen?: boolean;
   onOpenChange?: (open: boolean) => void;
+  instant?: boolean;
   children?: ReactNode;
 }
 
@@ -41,12 +42,13 @@ export interface DialogContentProps extends HTMLAttributes<HTMLDivElement> {
 }
 
 export const Dialog = forwardRef<HTMLDivElement, DialogProps>(
-  ({ open, defaultOpen, onOpenChange, children, ...props }, ref) => (
+  ({ open, defaultOpen, onOpenChange, instant = false, children, ...props }, ref) => (
     <ModalProvider
       open={open}
       defaultOpen={defaultOpen}
       onOpenChange={onOpenChange}
       variant="dialog"
+      instant={instant}
       dismissOnOverlayClick
       dismissOnEscape
       layerSlot="dialog"

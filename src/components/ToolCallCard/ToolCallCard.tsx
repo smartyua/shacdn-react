@@ -3,9 +3,11 @@ import {
   cloneElement,
   forwardRef,
   isValidElement,
+  memo,
   useEffect,
   useId,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type HTMLAttributes,
@@ -62,92 +64,140 @@ const announcementFor = (name: string, status: ToolCallStatus, error?: string): 
 const isToolCallCard = (child: ReactNode): child is ReactElement<ToolCallCardProps> =>
   isValidElement(child) && child.type === ToolCallCard;
 
-const JsonText = ({ text, json }: { text: string; json: boolean }) => {
+const JsonText = memo(({ text, json }: { text: string; json: boolean }) => {
+  const tokens = useMemo<JsonToken[]>(() => (json ? tokenizeJson(text) : []), [json, text]);
   if (!json) return text;
-  const tokens: JsonToken[] = tokenizeJson(text);
   return tokens.map((token, index) => (
     <span key={`${token.kind}-${index}`} className={styles[token.kind]}>
       {token.value}
     </span>
   ));
-};
+});
 
-const PayloadBlock = ({
-  title,
-  value,
-  copyLabel,
-  maxCodeHeight,
+JsonText.displayName = 'JsonText';
+
+const PayloadBlock = memo(
+  ({
+    title,
+    value,
+    copyLabel,
+    maxCodeHeight,
+  }: {
+    title: string;
+    value: unknown;
+    copyLabel: string;
+    maxCodeHeight: number;
+  }) => {
+    const formatted = useMemo(() => formatPayload(value), [value]);
+    const preRef = useRef<HTMLPreElement>(null);
+    const [overflows, setOverflows] = useState(false);
+    const [expanded, setExpanded] = useState(false);
+    const [copiedAt, setCopiedAt] = useState<number | null>(null);
+    const [copyFailed, setCopyFailed] = useState(false);
+    const mountedRef = useRef(true);
+    const copied = copiedAt !== null;
+
+    useEffect(() => () => {
+      mountedRef.current = false;
+    }, []);
+
+    useLayoutEffect(() => {
+      const node = preRef.current;
+      if (!node) return;
+      const measure = () => {
+        setOverflows(node.scrollHeight > maxCodeHeight + 1);
+      };
+      measure();
+      if (typeof ResizeObserver === 'undefined') return;
+      const observer = new ResizeObserver(measure);
+      observer.observe(node);
+      return () => observer.disconnect();
+    }, [formatted.text, maxCodeHeight]);
+
+    useEffect(() => {
+      if (copiedAt === null) return;
+      const id = window.setTimeout(() => setCopiedAt(null), 1400);
+      return () => window.clearTimeout(id);
+    }, [copiedAt]);
+
+    const copy = () => {
+      const write = navigator.clipboard?.writeText(formatted.text);
+      if (!write) {
+        setCopyFailed(true);
+        return;
+      }
+      void write.then(
+        () => {
+          if (!mountedRef.current) return;
+          setCopyFailed(false);
+          setCopiedAt(Date.now());
+        },
+        () => {
+          if (!mountedRef.current) return;
+          setCopyFailed(true);
+        }
+      );
+    };
+
+    return (
+      <section className={styles.block}>
+        <div className={styles.blockHead}>
+          <h3 className={styles.blockTitle}>{title}</h3>
+          <button
+            type="button"
+            className={styles.iconButton}
+            aria-label={copied ? 'Copied' : copyFailed ? 'Copy failed' : copyLabel}
+            data-invalid={copyFailed ? 'true' : undefined}
+            onClick={copy}
+          >
+            {copied ? <Check size={14} aria-hidden /> : <Copy size={14} aria-hidden />}
+          </button>
+        </div>
+        <pre
+          ref={preRef}
+          className={expanded ? styles.code : `${styles.code} ${styles.capped}`}
+          style={expanded ? undefined : { maxHeight: maxCodeHeight }}
+        >
+          <code>
+            <JsonText text={formatted.text} json={formatted.json} />
+          </code>
+        </pre>
+        {overflows ? (
+          <button type="button" className={styles.textButton} onClick={() => setExpanded(current => !current)}>
+            {expanded ? 'Show less' : 'Show all'}
+          </button>
+        ) : null}
+      </section>
+    );
+  }
+);
+
+PayloadBlock.displayName = 'PayloadBlock';
+
+const LiveDurationText = ({
+  running,
+  startedAt,
+  duration,
 }: {
-  title: string;
-  value: unknown;
-  copyLabel: string;
-  maxCodeHeight: number;
+  running: boolean;
+  startedAt?: number;
+  duration?: number;
 }) => {
-  const formatted = formatPayload(value);
-  const preRef = useRef<HTMLPreElement>(null);
-  const [overflows, setOverflows] = useState(false);
-  const [expanded, setExpanded] = useState(false);
-  const [copiedAt, setCopiedAt] = useState<number | null>(null);
-  const [copyFailed, setCopyFailed] = useState(false);
-  const copied = copiedAt !== null;
-
-  useLayoutEffect(() => {
-    const node = preRef.current;
-    if (!node) return;
-    setOverflows(node.scrollHeight > maxCodeHeight + 1);
-  }, [formatted.text, maxCodeHeight]);
+  const [elapsed, setElapsed] = useState(0);
 
   useEffect(() => {
-    if (copiedAt === null) return;
-    const id = window.setTimeout(() => setCopiedAt(null), 1400);
-    return () => window.clearTimeout(id);
-  }, [copiedAt]);
+    if (!running) return;
+    const origin = startedAt ?? Date.now();
+    const tick = () => setElapsed(Math.max(0, Date.now() - origin));
+    const kick = window.setTimeout(tick, 0);
+    const id = window.setInterval(tick, 100);
+    return () => {
+      window.clearTimeout(kick);
+      window.clearInterval(id);
+    };
+  }, [running, startedAt]);
 
-  const copy = () => {
-    const write = navigator.clipboard?.writeText(formatted.text);
-    if (!write) {
-      setCopyFailed(true);
-      return;
-    }
-    void write.then(
-      () => {
-        setCopyFailed(false);
-        setCopiedAt(Date.now());
-      },
-      () => setCopyFailed(true)
-    );
-  };
-
-  return (
-    <section className={styles.block}>
-      <div className={styles.blockHead}>
-        <h3 className={styles.blockTitle}>{title}</h3>
-        <button
-          type="button"
-          className={styles.iconButton}
-          aria-label={copied ? 'Copied' : copyFailed ? 'Copy failed' : copyLabel}
-          data-invalid={copyFailed ? 'true' : undefined}
-          onClick={copy}
-        >
-          {copied ? <Check size={14} aria-hidden /> : <Copy size={14} aria-hidden />}
-        </button>
-      </div>
-      <pre
-        ref={preRef}
-        className={expanded ? styles.code : `${styles.code} ${styles.capped}`}
-        style={expanded ? undefined : { maxHeight: maxCodeHeight }}
-      >
-        <code>
-          <JsonText text={formatted.text} json={formatted.json} />
-        </code>
-      </pre>
-      {overflows ? (
-        <button type="button" className={styles.textButton} onClick={() => setExpanded(current => !current)}>
-          {expanded ? 'Show less' : 'Show all'}
-        </button>
-      ) : null}
-    </section>
-  );
+  return <span>{formatDuration(running ? elapsed : (duration ?? elapsed))}</span>;
 };
 
 const StatusMark = ({ status }: { status: ToolCallStatus }) => {
@@ -198,7 +248,6 @@ export const ToolCallCard = forwardRef<HTMLDivElement, ToolCallCardProps>(
     const [openState, setOpenState] = useState(
       () => defaultOpen || (status === 'error' && openOnError)
     );
-    const [elapsed, setElapsed] = useState(0);
     const [manual, setManual] = useState(false);
     const [trackedStatus, setTrackedStatus] = useState(status);
     const running = status === 'running';
@@ -212,20 +261,6 @@ export const ToolCallCard = forwardRef<HTMLDivElement, ToolCallCardProps>(
       }
     }
 
-    useEffect(() => {
-      if (!running) return;
-      const origin = startedAt ?? Date.now();
-      const tick = () => setElapsed(Math.max(0, Date.now() - origin));
-      const kick = window.setTimeout(tick, 0);
-      const id = window.setInterval(tick, 100);
-      return () => {
-        window.clearTimeout(kick);
-        window.clearInterval(id);
-        setElapsed(Math.max(0, Date.now() - origin));
-      };
-    }, [running, startedAt]);
-    const statusText =
-      status === 'error' ? 'Failed' : formatDuration(running ? elapsed : (duration ?? elapsed));
     const glyph = icon ?? <Wrench size={14} aria-hidden />;
 
     const toggle = () => {
@@ -260,9 +295,15 @@ export const ToolCallCard = forwardRef<HTMLDivElement, ToolCallCardProps>(
             <span className={styles.name}>{name}</span>
             {summary ? <span className={styles.summary}>{summary}</span> : null}
           </span>
-          <span key={status} className={styles.status}>
-            <StatusMark status={status} />
-            <span>{statusText}</span>
+          <span className={styles.status}>
+            <span key={status} style={{ display: 'inline-flex', alignItems: 'center' }}>
+              <StatusMark status={status} />
+            </span>
+            {status === 'error' ? (
+              <span>Failed</span>
+            ) : (
+              <LiveDurationText running={running} startedAt={startedAt} duration={duration} />
+            )}
           </span>
           <ChevronDown size={16} aria-hidden className={styles.chevron} />
         </button>
@@ -321,32 +362,18 @@ export const ToolCallGroup = forwardRef<HTMLDivElement, ToolCallGroupProps>(
     const contentId = useId();
     const controlled = open !== undefined;
     const [openState, setOpenState] = useState(defaultOpen);
-    const [live, setLive] = useState(0);
     const cards = Children.toArray(children).filter(isToolCallCard);
     const anyRunning = cards.some(card => card.props.status === 'running');
     const runningStarts = cards
       .map(card => (card.props.status === 'running' ? card.props.startedAt : undefined))
       .filter((value): value is number => typeof value === 'number');
-    const originToken = runningStarts.length > 0 ? String(Math.min(...runningStarts)) : 'now';
+    const groupStartedAt = runningStarts.length > 0 ? Math.min(...runningStarts) : undefined;
     const durations = cards
       .map(card => card.props.duration)
       .filter((value): value is number => typeof value === 'number');
     const summed = durations.reduce((total, value) => total + value, 0);
-    const shown = anyRunning ? live : (duration ?? (durations.length > 0 ? summed : live));
+    const fixedDuration = duration ?? (durations.length > 0 ? summed : undefined);
     const settled = label ?? usedToolsLabel(cards.length);
-
-    useEffect(() => {
-      if (!anyRunning) return;
-      const origin = originToken === 'now' ? Date.now() : Number(originToken);
-      const tick = () => setLive(Math.max(0, Date.now() - origin));
-      const kick = window.setTimeout(tick, 0);
-      const id = window.setInterval(tick, 100);
-      return () => {
-        window.clearTimeout(kick);
-        window.clearInterval(id);
-        setLive(Math.max(0, Date.now() - origin));
-      };
-    }, [anyRunning, originToken]);
     const headerLabel = anyRunning ? runningLabel : settled;
     const expanded = controlled ? open : openState;
 
@@ -378,7 +405,9 @@ export const ToolCallGroup = forwardRef<HTMLDivElement, ToolCallGroupProps>(
             ))}
           </span>
           <span className={anyRunning ? styles.groupLabelShimmer : styles.groupLabel}>{headerLabel}</span>
-          <span className={styles.groupTime}>{formatDuration(shown)}</span>
+          <span className={styles.groupTime}>
+            <LiveDurationText running={anyRunning} startedAt={groupStartedAt} duration={fixedDuration} />
+          </span>
           <ChevronDown size={16} aria-hidden className={styles.chevron} />
         </button>
         <span className={styles.srOnly} role="status" aria-live="polite">

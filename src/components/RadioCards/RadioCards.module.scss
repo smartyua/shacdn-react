@@ -48,14 +48,18 @@
     background: $accent;
   }
 
-  &:focus-within {
+  &:has(:focus-visible) {
     outline: $focus-ring-width solid $ring;
     outline-offset: $focus-ring-offset;
   }
 
   &[data-state='checked'] {
     border-color: $primary;
-    background: $accent;
+    background: alpha($primary, 6%);
+
+    :global(:root[data-theme*='dark']) & {
+      background: alpha($primary, 10%);
+    }
   }
 }
 
@@ -65,11 +69,6 @@
 
 .outline {
   background: $background;
-
-  &[data-state='checked'] {
-    background: $background;
-    box-shadow: 0 0 0 1px $primary;
-  }
 }
 
 .sm {
@@ -125,6 +124,14 @@
   height: 0.5rem;
   border-radius: 9999px;
   background: $primary;
+  opacity: 0;
+  transform: scale(0.5);
+  transition: opacity $transition-fast, transform 140ms $ease-spring;
+
+  .item[data-state='checked'] & {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 
 .body {

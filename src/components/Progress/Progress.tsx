@@ -8,7 +8,9 @@ export interface ProgressProps extends HTMLAttributes<HTMLDivElement> {
 
 export const Progress = forwardRef<HTMLDivElement, ProgressProps>(
   ({ value = 0, max = 100, className, ...props }, ref) => {
-    const percentage = Math.min(Math.max((value / max) * 100, 0), 100);
+    const safeMax = Number.isFinite(max) && max > 0 ? max : 100;
+    const clampedValue = Math.min(Math.max(Number.isFinite(value) ? value : 0, 0), max > 0 ? max : 0);
+    const percentage = max > 0 ? Math.min(Math.max((clampedValue / safeMax) * 100, 0), 100) : 0;
 
     return (
       <div
@@ -16,7 +18,7 @@ export const Progress = forwardRef<HTMLDivElement, ProgressProps>(
         role="progressbar"
         aria-valuemin={0}
         aria-valuemax={max}
-        aria-valuenow={value}
+        aria-valuenow={clampedValue}
         className={`${styles.progress} ${className || ''}`}
         {...props}
       >

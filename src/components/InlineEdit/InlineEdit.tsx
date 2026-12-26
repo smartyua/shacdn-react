@@ -49,6 +49,16 @@ export const InlineEdit = forwardRef<HTMLDivElement, InlineEditProps>(
     const editingRef = useRef(false);
     const current = value ?? internal;
 
+    if (disabled && editing) {
+      setEditing(false);
+    }
+
+    useLayoutEffect(() => {
+      if (disabled) {
+        editingRef.current = false;
+      }
+    }, [disabled]);
+
     useLayoutEffect(() => {
       if (editing) {
         inputRef.current?.focus();
@@ -71,7 +81,7 @@ export const InlineEdit = forwardRef<HTMLDivElement, InlineEditProps>(
       editingRef.current = false;
       returnFocus.current = refocus;
       setEditing(false);
-      if (!commit) return;
+      if (!commit || disabled) return;
       const next = draft.trim();
       if ((required && !next) || next === current) return;
       if (value === undefined) setInternal(next);
@@ -102,6 +112,7 @@ export const InlineEdit = forwardRef<HTMLDivElement, InlineEditProps>(
             className={styles.input}
             aria-label={ariaLabel}
             value={draft}
+            disabled={disabled}
             maxLength={maxLength}
             placeholder={placeholder}
             size={Math.max(draft.length, placeholder.length, 1)}

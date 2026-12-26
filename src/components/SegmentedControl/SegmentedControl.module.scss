@@ -12,6 +12,7 @@
   isolation: isolate;
 
   &[aria-disabled='true'] {
+    cursor: not-allowed;
     opacity: 0.5;
   }
 }
@@ -31,16 +32,21 @@
   bottom: 3px;
   left: 0;
   z-index: -1;
-  width: var(--indicator-width);
+  width: 0;
   border-radius: $radius-md;
   background-color: $background;
-  box-shadow: 0 1px 2px alpha($foreground, 10%), 0 0 0 $border-width alpha($foreground, 4%);
+  box-shadow: $shadow-xs, 0 0 0 $border-width alpha($foreground, 4%);
   opacity: 0;
-  transform: translateX(var(--indicator-x));
-  transition: transform $transition-slow, width $transition-slow, opacity $transition-fast;
+  transform: translate3d(0, 0, 0);
+  transition: transform 180ms $ease-spring, width 180ms $ease-spring, opacity $transition-fast;
 
   &[data-ready] {
     opacity: 1;
+  }
+
+  :global(:root[data-theme*='dark']) & {
+    background-color: color-mix(in srgb, #{$foreground} 10%, #{$muted});
+    box-shadow: $shadow-xs, inset 0 0 0 $border-width $border;
   }
 }
 
@@ -73,7 +79,7 @@
   }
 
   &:disabled {
-    cursor: default;
+    cursor: not-allowed;
     opacity: 0.5;
   }
 }

@@ -22,21 +22,21 @@
   tr:last-child {
     border-bottom: none;
   }
+
+  .row:hover {
+    background-color: alpha($muted, 50%);
+  }
 }
 
 .footer {
   border-top: $border-width solid $border;
-  background-color: $muted;
+  background-color: alpha($muted, 50%);
   font-weight: 500;
 }
 
 .row {
   border-bottom: $border-width solid $border;
   transition: background-color $transition-fast;
-
-  &:hover {
-    background-color: $muted;
-  }
 
   &[data-state='selected'] {
     background-color: $muted;

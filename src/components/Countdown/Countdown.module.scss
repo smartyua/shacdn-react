@@ -15,9 +15,8 @@
   gap: $spacing-xs;
   min-width: 3.5rem;
   padding: $spacing-sm $spacing-sm $spacing-xs;
-  border: $border-width solid $border;
   border-radius: $radius-lg;
-  background-color: $card;
+  background-color: $muted;
   overflow: hidden;
 }
 
@@ -47,7 +46,7 @@
   }
 
   .label {
-    font-size: 0.625rem;
+    font-size: $font-size-xs;
   }
 }
 

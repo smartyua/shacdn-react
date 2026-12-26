@@ -4,6 +4,8 @@ import type { Locale } from '../../components/Locale/Locale';
 export const MCP_TOOLS = [
   'search_components',
   'list_components',
+  'get_component_contract',
+  'compose_components',
   'get_component',
   'get_component_bundle',
   'get_install_command',
@@ -95,6 +97,8 @@ const en: AiDocsCopy = {
     descriptions: {
       search_components: 'Find components by intent, such as “confirm a destructive action” or “quota”.',
       list_components: 'Browse the whole catalog with providers and aliases marked.',
+      get_component_contract: 'Inspect compact TypeScript props, sub-parts, asChild triggers, slots and interaction rules without loading full source.',
+      compose_components: 'Plan how multiple components wire together: install command, providers, anti-pattern checks and an idiomatic TSX blueprint.',
       get_component: 'Read one component’s TSX and SCSS source.',
       get_component_bundle: 'Get a component plus every internal dependency, in copy order.',
       get_install_command: 'Get one CLI command for several components, with copy order and providers.',
@@ -108,9 +112,10 @@ const en: AiDocsCopy = {
   skill: {
     body: 'Teaches the agent when to reach for shacdn, how to install it and which design rules to keep. Copy the skill folder into your project, or paste the rules into AGENTS.md or CLAUDE.md.',
     files: [
+      { path: 'docs/AI_AGENT_GUIDE.md', description: 'Canonical agent playbook: low-token MCP workflow, object composition, surface elevation and performance rules.' },
       { path: '.cursor/skills/shacdn-style-guide/SKILL.md', description: 'Entry point: tokens, patterns and the export workflow.' },
-      { path: 'AGENTS.md', description: 'Always-on rules: setup, required checks, the two known traps.' },
-      { path: 'design.md', description: 'UI contract: tokens, layout and which component to pick.' },
+      { path: 'AGENTS.md', description: 'Always-on rules: setup, required checks, known traps.' },
+      { path: 'design.md', description: 'UI contract: tokens, surface hierarchy, layout and which component to pick.' },
       { path: 'docs/INTEGRATION_GUIDE.md', description: 'Full consumer setup, theming and providers.' },
       { path: 'docs/COMPONENTS_AI_REFERENCE.md', description: 'Task → component matrix.' },
     ],
@@ -133,7 +138,7 @@ const en: AiDocsCopy = {
   },
   prompt: {
     body: 'Name the job, not the markup. The agent searches shacdn before it writes anything.',
-    text: 'Build a settings page with shacdn. Use the shacdn MCP server to find\ncomponents for the profile form, a seats NumberField, a usage meter and a\nHoldToConfirm delete action. Install them with get_install_command, use\nonly tokens from variables.scss, and check light and dark themes.',
+    text: 'Build a settings page with shacdn. Use compose_components("settings-page")\nand get_component_contract on the shacdn MCP server to wire Card, borderless\nItem rows, a seats NumberField, UsageMeter, HoldToConfirm and useToastActions.\nInstall them into the app, use only variables.scss tokens, and verify dark mode.',
   },
 };
 
@@ -167,6 +172,8 @@ const ru: AiDocsCopy = {
     descriptions: {
       search_components: 'Найти компоненты по задаче, например «подтвердить удаление» или «квота».',
       list_components: 'Посмотреть весь каталог с пометками о провайдерах и алиасах.',
+      get_component_contract: 'Получить компактный API-контракт (TypeScript-пропсы, подкомпоненты, asChild, слоты и правила взаимодействия) без выгрузки полного исходника.',
+      compose_components: 'Спланировать взаимодействие нескольких компонентов: команда установки, провайдеры, проверка антипаттернов и готовый TSX-шаблон связки.',
       get_component: 'Прочитать TSX и SCSS одного компонента.',
       get_component_bundle: 'Получить компонент со всеми внутренними зависимостями в порядке копирования.',
       get_install_command: 'Получить одну CLI-команду для нескольких компонентов, порядок копирования и провайдеры.',
@@ -180,9 +187,10 @@ const ru: AiDocsCopy = {
   skill: {
     body: 'Учит агента, когда брать shacdn, как его устанавливать и каких правил дизайна держаться. Скопируйте папку skill в проект или вставьте правила в AGENTS.md или CLAUDE.md.',
     files: [
+      { path: 'docs/AI_AGENT_GUIDE.md', description: 'Главный гайд для агента: MCP-поток, композиция объектов, иерархия поверхностей и защита от лишних ререндеров.' },
       { path: '.cursor/skills/shacdn-style-guide/SKILL.md', description: 'Точка входа: токены, паттерны и процесс экспорта.' },
-      { path: 'AGENTS.md', description: 'Постоянные правила: установка, обязательные проверки, две известные ловушки.' },
-      { path: 'design.md', description: 'UI-контракт: токены, сетка и выбор компонента.' },
+      { path: 'AGENTS.md', description: 'Постоянные правила: установка, обязательные проверки, известные ловушки.' },
+      { path: 'design.md', description: 'UI-контракт: токены, поверхности, сетка и выбор компонента.' },
       { path: 'docs/INTEGRATION_GUIDE.md', description: 'Полная настройка у потребителя, темы и провайдеры.' },
       { path: 'docs/COMPONENTS_AI_REFERENCE.md', description: 'Матрица «задача → компонент».' },
     ],
@@ -205,7 +213,7 @@ const ru: AiDocsCopy = {
   },
   prompt: {
     body: 'Называйте задачу, а не разметку. Агент сначала ищет в shacdn, а потом пишет код.',
-    text: 'Собери страницу настроек на shacdn. Через MCP-сервер shacdn найди\nкомпоненты для формы профиля, NumberField для мест, UsageMeter и\nHoldToConfirm для удаления. Установи их через get_install_command, используй\nтолько токены из variables.scss и проверь светлую и тёмную темы.',
+    text: 'Собери страницу настроек на shacdn. Через MCP-сервер shacdn вызови\ncompose_components("settings-page") и get_component_contract, чтобы связать\nCard, borderless Item, NumberField для мест, UsageMeter, HoldToConfirm и\nuseToastActions. Установи компоненты, используй только токены variables.scss.',
   },
 };
 

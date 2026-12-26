@@ -7,9 +7,8 @@
   gap: $spacing-sm;
   width: 100%;
   border-radius: $radius-md;
-  border: $border-width solid $border;
-  border-left-width: 0.25rem;
-  border-left-color: $border;
+  border: none;
+  border-left: 3px solid $border;
   padding: $spacing-md;
   background-color: $muted;
   color: $foreground;
@@ -18,10 +17,10 @@
   line-height: 1.5;
 
   > svg {
-    width: 1rem;
-    height: 1rem;
+    width: 1.125rem;
+    height: 1.125rem;
     flex-shrink: 0;
-    margin-top: 0.125rem;
+    margin-top: 0.0625rem;
     color: $muted-foreground;
   }
 }

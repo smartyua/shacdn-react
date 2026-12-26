@@ -29,18 +29,19 @@
   height: $control-h-md;
   padding: 0 0.5rem;
   border-radius: $radius-md;
-  border: $border-width solid $border;
-  background-color: $background;
+  border: $border-width solid transparent;
+  background-color: transparent;
   color: $foreground;
   font-size: $font-size-sm;
   font-weight: 500;
   text-decoration: none;
   transition: background-color $transition-fast, color $transition-fast, border-color $transition-fast,
-    opacity $transition-fast;
+    box-shadow $transition-fast, opacity $transition-fast;
   cursor: pointer;
 
   &:hover:not([aria-disabled='true']) {
     background-color: $accent;
+    color: $accent-foreground;
   }
 
   &:focus-visible {
@@ -50,14 +51,18 @@
 
   &[aria-disabled='true'] {
     opacity: 0.5;
-    cursor: not-allowed;
     pointer-events: none;
   }
 
   &[aria-current='page'] {
-    background-color: $primary;
-    color: $primary-foreground;
-    border-color: $primary;
+    background-color: $background;
+    color: $foreground;
+    border-color: $input;
+    box-shadow: $shadow-xs;
+
+    &:hover {
+      background-color: $accent;
+    }
   }
 }
 

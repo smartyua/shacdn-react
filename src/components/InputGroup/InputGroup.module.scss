@@ -68,10 +68,14 @@
 
   &:first-child:not(:last-child) {
     border-right: $border-width solid $input;
+    border-top-left-radius: calc(#{$radius-md} - #{$border-width});
+    border-bottom-left-radius: calc(#{$radius-md} - #{$border-width});
   }
 
   &:last-child:not(:first-child) {
     border-left: $border-width solid $input;
+    border-top-right-radius: calc(#{$radius-md} - #{$border-width});
+    border-bottom-right-radius: calc(#{$radius-md} - #{$border-width});
   }
 
   svg {

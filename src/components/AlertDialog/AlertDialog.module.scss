@@ -9,15 +9,23 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  height: $control-h-md;
   font-size: $font-size-sm;
   font-weight: 500;
-  padding: $spacing-sm $spacing-md;
-  border-radius: $radius-sm;
-  transition: background-color $transition-fast, color $transition-fast, opacity $transition-fast;
+  padding: 0 $control-px;
+  border-radius: $radius-md;
+  transition: background-color $transition-fast, color $transition-fast,
+    opacity $transition-fast, transform $transition-press;
   cursor: pointer;
   border: none;
   white-space: nowrap;
   flex: 1;
+
+  @media (prefers-reduced-motion: no-preference) {
+    &:not(:disabled):active {
+      transform: scale(0.97);
+    }
+  }
 
   &:focus-visible {
     outline: $focus-ring-width solid $ring;
@@ -39,7 +47,7 @@
   color: $primary-foreground;
 
   &:hover {
-    opacity: 0.9;
+    background: alpha($primary, 90%);
   }
 }
 

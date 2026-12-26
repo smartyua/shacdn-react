@@ -36,4 +36,24 @@ describe('SegmentedControl', () => {
     fireEvent.keyDown(group, { key: 'ArrowRight' });
     expect(onValueChange).toHaveBeenLastCalledWith('day');
   });
+
+  it('does not enter a re-render loop when passed an inline options array', () => {
+    let renders = 0;
+    const Harness = ({ tick }: { tick: number }) => {
+      renders += 1;
+      return (
+        <SegmentedControl
+          aria-label={`View ${tick}`}
+          options={[
+            { value: 'day', label: 'Day' },
+            { value: 'week', label: 'Week' },
+          ]}
+        />
+      );
+    };
+
+    const { rerender } = render(<Harness tick={1} />);
+    rerender(<Harness tick={2} />);
+    expect(renders).toBe(2);
+  });
 });

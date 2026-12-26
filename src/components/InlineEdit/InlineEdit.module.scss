@@ -79,8 +79,8 @@
   outline: none;
 
   &:focus-visible {
-    border-color: $ring;
-    box-shadow: 0 0 0 3px alpha($ring, 30%);
+    outline: $focus-ring-width solid $ring;
+    outline-offset: $focus-ring-offset;
   }
 
   &::placeholder {

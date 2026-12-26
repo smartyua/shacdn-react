@@ -47,7 +47,7 @@ export interface DrawerContentProps extends HTMLAttributes<HTMLDivElement> {
 }
 
 export const Drawer = forwardRef<HTMLDivElement, DrawerProps>(
-  ({ open, defaultOpen, onOpenChange, children, side = 'right', ...props }, ref) => (
+  ({ open, defaultOpen, onOpenChange, children, side, ...props }, ref) => (
     <ModalProvider
       open={open}
       defaultOpen={defaultOpen}
@@ -60,7 +60,10 @@ export const Drawer = forwardRef<HTMLDivElement, DrawerProps>(
       <div ref={ref} data-slot="drawer-root" {...props}>
         {Children.map(children, child => {
           if (isValidElement(child) && child.type === DrawerContent) {
-            return cloneElement(child as ReactElement<DrawerContentProps>, { side });
+            const contentChild = child as ReactElement<DrawerContentProps>;
+            return cloneElement(contentChild, {
+              side: contentChild.props.side ?? side ?? 'right',
+            });
           }
           return child;
         })}

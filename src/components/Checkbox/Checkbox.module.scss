@@ -4,24 +4,45 @@
   width: 1rem;
   height: 1rem;
   border-radius: $checkbox-radius;
-  border: $border-width solid $primary;
+  border: $border-width solid $input;
   background-color: $background;
   cursor: pointer;
   appearance: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  transition: background-color $transition-fast, border-color $transition-fast, opacity $transition-fast;
+  transition: background-color $transition-fast, border-color $transition-fast,
+    opacity $transition-fast, transform $transition-press;
   flex-shrink: 0;
   position: relative;
 
-  &:hover {
-    background-color: $accent;
+  &:hover:not(:checked):not(:disabled) {
+    border-color: $ring;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    &:not(:disabled):active {
+      transform: scale(0.94);
+    }
   }
 
   &:focus-visible {
     outline: $focus-ring-width solid $ring;
     outline-offset: $focus-ring-offset;
+  }
+
+  &::after {
+    content: '';
+    position: absolute;
+    width: 0.5rem;
+    height: 0.25rem;
+    border: 2px solid $primary-foreground;
+    border-top: none;
+    border-right: none;
+    opacity: 0;
+    transform: rotate(-45deg) translate(0.0625rem, -0.0625rem) scale(0.75);
+    transition: opacity $transition-fast, transform 140ms $ease-spring;
+    pointer-events: none;
   }
 
   &:checked {
@@ -30,14 +51,8 @@
   }
 
   &:checked::after {
-    content: '';
-    position: absolute;
-    width: 0.5rem;
-    height: 0.25rem;
-    border: 2px solid $primary-foreground;
-    border-top: none;
-    border-right: none;
-    transform: rotate(-45deg) translate(0.0625rem, -0.0625rem);
+    opacity: 1;
+    transform: rotate(-45deg) translate(0.0625rem, -0.0625rem) scale(1);
   }
 
   &:disabled {

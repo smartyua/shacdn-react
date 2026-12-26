@@ -4,10 +4,12 @@ import {
   useCallback,
   useContext,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
   type ButtonHTMLAttributes,
+  type FocusEvent,
   type HTMLAttributes,
   type KeyboardEvent,
   type MouseEvent,
@@ -23,11 +25,11 @@ interface TabsContextValue {
   baseId: string;
   activationMode: TabsActivationMode;
   orientation: TabsOrientation;
-  focusedValue: string | null;
   setFocusedValue: (value: string | null) => void;
 }
 
 const TabsContext = createContext<TabsContextValue | undefined>(undefined);
+const TabsFocusedContext = createContext<string | null>(null);
 
 const useTabsContext = (): TabsContextValue => {
   const context = useContext(TabsContext);
@@ -75,7 +77,7 @@ export const Tabs = forwardRef<HTMLDivElement, TabsProps>(
     );
 
     const handleFocusedValueChange = useCallback((next: string | null) => {
-      setFocusedValue(next);
+      setFocusedValue(prev => (prev === next ? prev : next));
     }, []);
 
     const contextValue = useMemo(
@@ -85,25 +87,27 @@ export const Tabs = forwardRef<HTMLDivElement, TabsProps>(
         baseId,
         activationMode,
         orientation,
-        focusedValue: activationMode === 'manual' ? focusedValue : null,
         setFocusedValue: handleFocusedValueChange,
       }),
       [
         activationMode,
         baseId,
         currentValue,
-        focusedValue,
         handleFocusedValueChange,
         handleValueChange,
         orientation,
       ]
     );
 
+    const resolvedFocusValue = activationMode === 'manual' ? focusedValue : null;
+
     return (
       <TabsContext.Provider value={contextValue}>
-        <div ref={ref} className={`${styles.tabs} ${className || ''}`} data-slot="tabs" {...props}>
-          {children}
-        </div>
+        <TabsFocusedContext.Provider value={resolvedFocusValue}>
+          <div ref={ref} className={`${styles.tabs} ${className || ''}`} data-slot="tabs" {...props}>
+            {children}
+          </div>
+        </TabsFocusedContext.Provider>
       </TabsContext.Provider>
     );
   }
@@ -140,7 +144,7 @@ export const TabsList = forwardRef<HTMLDivElement, TabsListProps>(
         : Math.max(0, Math.min(index, tabs.length - 1));
       const tab = tabs[normalized];
       tab?.focus();
-      if (activationMode === 'automatic' && tab?.dataset.value) {
+      if (activationMode === 'automatic' && tab?.dataset.value !== undefined) {
         onValueChange(tab.dataset.value);
       }
     };
@@ -187,6 +191,17 @@ export const TabsList = forwardRef<HTMLDivElement, TabsListProps>(
       }
     };
 
+    useLayoutEffect(() => {
+      const list = listRef.current;
+      if (!list) return;
+      const enabledTabs = getTabElements();
+      if (enabledTabs.length === 0) return;
+      const hasTabStop = enabledTabs.some(tab => tab.tabIndex === 0);
+      if (!hasTabStop) {
+        enabledTabs[0].tabIndex = 0;
+      }
+    });
+
     const setRefs = (node: HTMLDivElement | null) => {
       listRef.current = node;
       if (typeof ref === 'function') {
@@ -218,13 +233,15 @@ export interface TabsTriggerProps extends ButtonHTMLAttributes<HTMLButtonElement
 }
 
 export const TabsTrigger = forwardRef<HTMLButtonElement, TabsTriggerProps>(
-  ({ value, className, disabled, onClick, onKeyDown, ...props }, ref) => {
-    const { value: selectedValue, onValueChange, baseId, activationMode, focusedValue, setFocusedValue } =
+  ({ value, className, disabled, onClick, onKeyDown, onFocus, ...props }, ref) => {
+    const { value: selectedValue, onValueChange, baseId, activationMode, setFocusedValue } =
       useTabsContext();
+    const focusedValue = useContext(TabsFocusedContext);
 
     const isActive = selectedValue === value;
     const isFocusTarget =
-      activationMode === 'automatic' ? isActive : (focusedValue ?? selectedValue) === value;
+      !disabled &&
+      (activationMode === 'automatic' ? isActive : (focusedValue ?? selectedValue) === value);
     const tabId = `${baseId}-trigger-${value}`;
     const panelId = `${baseId}-content-${value}`;
 
@@ -247,7 +264,8 @@ export const TabsTrigger = forwardRef<HTMLButtonElement, TabsTriggerProps>(
       }
     };
 
-    const handleFocus = () => {
+    const handleFocus = (e: FocusEvent<HTMLButtonElement>) => {
+      onFocus?.(e);
       if (activationMode === 'manual') {
         setFocusedValue(value);
       }

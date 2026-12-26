@@ -1,5 +1,20 @@
-import { forwardRef, useState, useCallback, type HTMLAttributes, type ReactNode } from 'react';
+import {
+  forwardRef,
+  memo,
+  useCallback,
+  useMemo,
+  useState,
+  type HTMLAttributes,
+  type ReactNode,
+} from 'react';
 import styles from './Calendar.module.scss';
+
+const DAY_LABEL_FORMATTER = new Intl.DateTimeFormat('en-US', {
+  weekday: 'long',
+  month: 'long',
+  day: 'numeric',
+  year: 'numeric',
+});
 
 const MONTHS = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -36,12 +51,6 @@ export type CalendarRangeProps = CalendarBaseProps & {
 
 export type CalendarProps = CalendarSingleProps | CalendarRangeProps;
 
-const getDaysInMonth = (date: Date): number =>
-  new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
-
-const getFirstDayOfMonth = (date: Date): number =>
-  new Date(date.getFullYear(), date.getMonth(), 1).getDay();
-
 const toDayTime = (date: Date): number =>
   new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
 
@@ -74,7 +83,7 @@ const toCalendarDomProps = (props: CalendarProps): HTMLAttributes<HTMLDivElement
   return copy as HTMLAttributes<HTMLDivElement>;
 };
 
-export const Calendar = forwardRef<HTMLDivElement, CalendarProps>((props, ref) => {
+export const Calendar = memo(forwardRef<HTMLDivElement, CalendarProps>((props, ref) => {
   const className = props.className ?? '';
   const monthControlled = props.month;
   const defaultMonth = props.defaultMonth;
@@ -107,8 +116,7 @@ export const Calendar = forwardRef<HTMLDivElement, CalendarProps>((props, ref) =
   );
 
   const changeMonth = (offset: number) => {
-    const next = new Date(viewDate);
-    next.setMonth(next.getMonth() + offset);
+    const next = new Date(viewDate.getFullYear(), viewDate.getMonth() + offset, 1);
     setViewDate(next);
   };
 
@@ -131,16 +139,27 @@ export const Calendar = forwardRef<HTMLDivElement, CalendarProps>((props, ref) =
   };
 
   const today = new Date();
-  const daysInMonth = getDaysInMonth(viewDate);
-  const firstDay = getFirstDayOfMonth(viewDate);
+  const viewYear = viewDate.getFullYear();
+  const viewMonth = viewDate.getMonth();
+
+  const monthDays = useMemo(() => {
+    const count = new Date(viewYear, viewMonth + 1, 0).getDate();
+    const first = new Date(viewYear, viewMonth, 1).getDay();
+    const items = Array.from({ length: count }, (_, index) => {
+      const day = index + 1;
+      const date = new Date(viewYear, viewMonth, day);
+      return { day, date, label: DAY_LABEL_FORMATTER.format(date) };
+    });
+    return { firstDay: first, items };
+  }, [viewYear, viewMonth]);
+
   const cells: ReactNode[] = [];
 
-  for (let i = 0; i < firstDay; i += 1) {
+  for (let i = 0; i < monthDays.firstDay; i += 1) {
     cells.push(<div key={`empty-${i}`} className={styles.dayPlaceholder} aria-hidden />);
   }
 
-  for (let day = 1; day <= daysInMonth; day += 1) {
-    const date = new Date(viewDate.getFullYear(), viewDate.getMonth(), day);
+  for (const { day, date, label } of monthDays.items) {
     const isDisabled = disabled?.(date) ?? false;
     const isToday = isSameDay(today, date);
     const isRangeStart = Boolean(range?.from && isSameDay(range.from, date));
@@ -170,12 +189,7 @@ export const Calendar = forwardRef<HTMLDivElement, CalendarProps>((props, ref) =
         className={classNameForDay}
         aria-pressed={isSelected || isRangeStart || isRangeEnd || isInRange}
         aria-current={isToday ? 'date' : undefined}
-        aria-label={date.toLocaleDateString('en-US', {
-          weekday: 'long',
-          month: 'long',
-          day: 'numeric',
-          year: 'numeric',
-        })}
+        aria-label={label}
         onClick={() => !isDisabled && handleDaySelect(date)}
       >
         {day}
@@ -224,6 +238,6 @@ export const Calendar = forwardRef<HTMLDivElement, CalendarProps>((props, ref) =
       </div>
     </div>
   );
-});
+}));
 
 Calendar.displayName = 'Calendar';

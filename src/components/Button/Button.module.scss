@@ -11,11 +11,11 @@
   font-weight: 500;
   letter-spacing: $tracking-ui;
   transition: background-color $transition-fast, color $transition-fast, border-color $transition-fast,
-    opacity $transition-fast, box-shadow $transition-fast, transform 150ms cubic-bezier(0.2, 0, 0, 1);
+    opacity $transition-fast, box-shadow $transition-fast, transform $transition-press;
 
   @media (prefers-reduced-motion: no-preference) {
     &:not(:disabled):active {
-      transform: scale(0.96);
+      transform: scale(0.97);
     }
   }
   cursor: pointer;
@@ -66,10 +66,19 @@
   border: $border-width solid $input;
   background-color: $background;
   color: $foreground;
+  box-shadow: $shadow-xs;
 
   &:hover {
     background-color: $accent;
     color: $accent-foreground;
+  }
+
+  :global(:root[data-theme*='dark']) & {
+    background-color: alpha($input, 30%);
+
+    &:hover {
+      background-color: alpha($input, 50%);
+    }
   }
 }
 
@@ -125,7 +134,7 @@
 .sm {
   height: $control-h-sm;
   padding: 0 0.625rem;
-  font-size: 0.8rem;
+  font-size: $font-size-xs;
   border-radius: $radius-sm;
   gap: 0.25rem;
 }

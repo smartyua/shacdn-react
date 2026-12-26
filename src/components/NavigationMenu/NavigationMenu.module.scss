@@ -14,9 +14,9 @@
   list-style: none;
   align-items: center;
   justify-content: center;
-  gap: 0.25rem;
+  gap: $spacing-xs;
   margin: 0;
-  padding: 0.25rem;
+  padding: $spacing-xs;
 }
 
 .item {
@@ -84,77 +84,25 @@
   background: $popover;
   color: $popover-foreground;
   padding: $spacing-md;
-  box-shadow: 0 4px 6px -1px hsl(0 0% 0% / 0.1);
-  animation: navMenuIn $content-enter;
+  box-shadow: $shadow-floating;
+  transform-origin: var(--floating-transform-origin, center);
+  animation: shacdn-floating-enter $content-enter;
 }
 
 .content[data-side='top'] {
-  animation-name: navMenuInTop;
+  animation-name: shacdn-floating-enter-top;
 }
 
 .content[data-side='bottom'] {
-  animation-name: navMenuInBottom;
+  animation-name: shacdn-floating-enter-bottom;
 }
 
 .content[data-side='left'] {
-  animation-name: navMenuInLeft;
+  animation-name: shacdn-floating-enter-left;
 }
 
 .content[data-side='right'] {
-  animation-name: navMenuInRight;
-}
-
-@keyframes navMenuInBottom {
-  from {
-    opacity: 0;
-    transform: translateY(-4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes navMenuInTop {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes navMenuInLeft {
-  from {
-    opacity: 0;
-    transform: translateX(4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
-}
-
-@keyframes navMenuInRight {
-  from {
-    opacity: 0;
-    transform: translateX(-4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
-}
-
-@keyframes navMenuIn {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
+  animation-name: shacdn-floating-enter-right;
 }
 
 .contentInner {

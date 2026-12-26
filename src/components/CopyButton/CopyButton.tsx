@@ -49,24 +49,37 @@ export const CopyButton = forwardRef<HTMLButtonElement, CopyButtonProps>(
     ref
   ) => {
     const [state, setState] = useState<CopyButtonState>('idle');
+    const [animated, setAnimated] = useState(false);
     const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+    const mountedRef = useRef(true);
+    const requestIdRef = useRef(0);
 
-    useEffect(() => () => clearTimeout(timer.current), []);
+    useEffect(() => () => {
+      mountedRef.current = false;
+      clearTimeout(timer.current);
+    }, []);
 
     const settle = (next: CopyButtonState) => {
+      if (!mountedRef.current) return;
+      setAnimated(true);
       setState(next);
       clearTimeout(timer.current);
-      timer.current = setTimeout(() => setState('idle'), resetAfter);
+      timer.current = setTimeout(() => {
+        if (mountedRef.current) setState('idle');
+      }, resetAfter);
     };
 
     const handleClick = async (event: MouseEvent<HTMLButtonElement>) => {
       onClick?.(event);
       if (event.defaultPrevented) return;
+      const reqId = ++requestIdRef.current;
       try {
         await writeClipboard(value);
+        if (!mountedRef.current || reqId !== requestIdRef.current) return;
         settle('copied');
         onCopy?.(value);
       } catch (error) {
+        if (!mountedRef.current || reqId !== requestIdRef.current) return;
         settle('failed');
         onCopyError?.(error);
       }
@@ -87,7 +100,7 @@ export const CopyButton = forwardRef<HTMLButtonElement, CopyButtonProps>(
         onClick={handleClick}
         {...props}
       >
-        <span className={styles.icon} key={state} aria-hidden>
+        <span className={styles.icon} key={state} data-animated={animated ? 'true' : undefined} aria-hidden>
           <Icon size={size === 'sm' ? 14 : 16} strokeWidth={2} />
         </span>
         {visibleLabel ? <span className={styles.label}>{visibleLabel}</span> : null}

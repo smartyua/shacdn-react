@@ -64,12 +64,12 @@
   gap: $spacing-xs;
   max-width: 100%;
   border-radius: $radius-sm;
-  border: $border-width solid $border;
   background: $secondary;
   color: $secondary-foreground;
-  padding: 0 $spacing-xs;
+  padding: 0.125rem 0.375rem;
   font-size: $font-size-xs;
-  line-height: 1.4;
+  font-weight: 500;
+  line-height: 1.35;
 }
 
 .chipLabel {
@@ -112,22 +112,21 @@
   border: $border-width solid $border;
   background: $popover;
   color: $popover-foreground;
-  animation: multiSelectPopIn $content-enter;
+  box-shadow: $shadow-floating;
+  transform-origin: var(--floating-transform-origin, center);
+  animation: shacdn-floating-enter $content-enter;
 
   &:focus-visible {
     outline: none;
   }
 }
 
-@keyframes multiSelectPopIn {
-  from {
-    opacity: 0;
-    transform: translateY(-4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+.list[data-side='top'] {
+  animation-name: shacdn-floating-enter-top;
+}
+
+.list[data-side='bottom'] {
+  animation-name: shacdn-floating-enter-bottom;
 }
 
 .option {

@@ -6,8 +6,10 @@ import { SCREEN_PATTERNS, getComponentMeta } from './catalog.js';
 import { resolveDependencyTree } from './lib/deps.js';
 import { installCommand } from './lib/llms.js';
 import {
+  buildCompositionPlan,
   buildIntegrationGuide,
   formatComponentBundle,
+  formatComponentContracts,
   formatComponentList,
   formatScreenPattern,
   formatSearchResults,
@@ -37,6 +39,40 @@ server.tool(
   },
   async ({ query }) => ({
     content: [{ type: 'text', text: formatSearchResults(query) }],
+  }),
+);
+
+server.tool(
+  'get_component_contract',
+  'Get compact public API contracts (TypeScript Props, sub-components, asChild triggers, data-slots, providers, and interaction/re-render rules) for one or more components WITHOUT dumping full TSX/SCSS implementation source. Prefer this before writing UI code.',
+  {
+    components: z
+      .array(z.string())
+      .min(1)
+      .describe('Component names to inspect, e.g. ["Dialog", "Form", "Select", "Button", "Toast"]'),
+  },
+  async ({ components }) => ({
+    content: [{ type: 'text', text: formatComponentContracts(components) }],
+  }),
+);
+
+server.tool(
+  'compose_components',
+  'Plan optimal interaction between multiple shacdn components or for a UI scenario (modal-form, data-table, dashboard-kpi, settings-page, command-palette, ai-chat). Returns install command, providers, pairwise interaction & anti-pattern rules (asChild, borderless nesting, dark-mode elevation, useToastActions), and an idiomatic TSX wiring blueprint.',
+  {
+    components: z
+      .array(z.string())
+      .optional()
+      .describe('Components to wire together, e.g. ["Card", "Table", "DropdownMenu", "Button"]'),
+    scenario: z
+      .string()
+      .optional()
+      .describe(
+        'Optional scenario id or natural-language UI goal, e.g. "modal-form", "data-table", "dashboard-kpi", "settings-page", "command-palette", "ai-chat"',
+      ),
+  },
+  async ({ components, scenario }) => ({
+    content: [{ type: 'text', text: buildCompositionPlan({ components, scenario }) }],
   }),
 );
 

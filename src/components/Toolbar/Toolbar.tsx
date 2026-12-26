@@ -20,7 +20,10 @@ import {
   type RefObject,
 } from 'react';
 import { useDirection } from '../Direction/Direction';
-import { composeRefs } from '../Floating/Floating';
+import {
+  composeRefs,
+  mergeSlotProps,
+} from '../Floating/Floating';
 import styles from './Toolbar.module.scss';
 
 type ToolbarOrientation = 'horizontal' | 'vertical';
@@ -208,16 +211,24 @@ export const ToolbarButton = forwardRef<HTMLButtonElement, ToolbarButtonProps>(
       const mergedRef = (node: HTMLButtonElement | null) => {
         composeRefs(ref, childRef)(node);
       };
+      const merged = mergeSlotProps(
+        {
+          ...props,
+          className,
+          'data-toolbar-item': '',
+          'data-orientation': orientation,
+          'data-slot': 'toolbar-button',
+          tabIndex: -1,
+        },
+        child.props
+      );
+      merged['data-toolbar-item'] = '';
+      merged['data-orientation'] = orientation;
+      merged['data-slot'] = 'toolbar-button';
+      merged.tabIndex = -1;
+      merged.ref = mergedRef as unknown as RefObject<HTMLButtonElement | null>;
       // eslint-disable-next-line react-hooks/refs -- asChild ref merge runs on commit, not during render
-      return cloneElement(child, {
-        ...props,
-        ref: mergedRef as unknown as RefObject<HTMLButtonElement | null>,
-        className: `${styles.button} ${child.props.className ?? ''} ${className}`.trim(),
-        'data-toolbar-item': '',
-        'data-orientation': orientation,
-        'data-slot': 'toolbar-button',
-        tabIndex: -1,
-      });
+      return cloneElement(child, merged);
     }
 
     return (

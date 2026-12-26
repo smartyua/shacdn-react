@@ -43,26 +43,28 @@
   display: flex;
   align-items: flex-start;
   gap: $spacing-md;
-  background: $background;
+  background: $popover;
+  color: $popover-foreground;
   border: $border-width solid $border;
-  border-radius: $radius-md;
+  border-radius: $radius-lg;
   padding: $spacing-md $spacing-lg;
   pointer-events: auto;
   position: relative;
   width: 100%;
   min-width: 0;
   box-sizing: border-box;
-  box-shadow:
-    0 10px 15px -3px hsl(0 0% 0% / 0.1),
-    0 4px 6px -4px hsl(0 0% 0% / 0.1);
+  box-shadow: $shadow-overlay;
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  transition: transform 200ms $ease-spring, opacity 160ms $ease-standard;
 
   @media (min-width: 640px) {
     width: auto;
   }
 
   &.toast--default {
-    background: $background;
-    color: $foreground;
+    background: $popover;
+    color: $popover-foreground;
     border-color: $border;
   }
 
@@ -74,34 +76,32 @@
 
   &.toast--bottom-right,
   &.toast--bottom-center {
-    animation: slideInFromBottom 150ms $ease-spring;
+    @starting-style {
+      opacity: 0;
+      transform: translateY(100%) scale(0.98);
+    }
+
+    &[data-state='closing'] {
+      pointer-events: none;
+      opacity: 0;
+      transform: translateY(100%) scale(0.96);
+      transition: transform 150ms $ease-standard, opacity 150ms $ease-standard;
+    }
   }
 
   &.toast--top-right,
   &.toast--top-center {
-    animation: slideInFromTop 150ms $ease-spring;
-  }
-}
+    @starting-style {
+      opacity: 0;
+      transform: translateY(-100%) scale(0.98);
+    }
 
-@keyframes slideInFromBottom {
-  from {
-    transform: translateY(100%);
-    opacity: 0;
-  }
-  to {
-    transform: translateY(0);
-    opacity: 1;
-  }
-}
-
-@keyframes slideInFromTop {
-  from {
-    transform: translateY(-100%);
-    opacity: 0;
-  }
-  to {
-    transform: translateY(0);
-    opacity: 1;
+    &[data-state='closing'] {
+      pointer-events: none;
+      opacity: 0;
+      transform: translateY(-100%) scale(0.96);
+      transition: transform 150ms $ease-standard, opacity 150ms $ease-standard;
+    }
   }
 }
 
@@ -144,7 +144,7 @@
   }
 
   &:focus-visible {
-    outline: 2px solid $ring;
-    outline-offset: 2px;
+    outline: $focus-ring-width solid $ring;
+    outline-offset: $focus-ring-offset;
   }
 }

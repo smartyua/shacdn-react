@@ -6,7 +6,7 @@
   gap: $spacing-xs;
   padding: $spacing-md $spacing-lg;
   border: $border-width solid $border;
-  border-radius: $radius-xl;
+  border-radius: $radius-lg;
   background-color: $card;
   font-family: $font-sans;
   color: $card-foreground;
@@ -88,8 +88,6 @@
 
 .footer {
   margin-top: $spacing-xs;
-  padding-top: $spacing-sm;
-  border-top: $border-width solid $border;
   font-size: $font-size-xs;
   color: $muted-foreground;
 }

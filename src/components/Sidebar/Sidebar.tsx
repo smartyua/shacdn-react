@@ -6,17 +6,19 @@ import {
   useMemo,
   useState,
   type ButtonHTMLAttributes,
+  type Dispatch,
   type HTMLAttributes,
   type LiHTMLAttributes,
   type MouseEvent,
   type ReactNode,
+  type SetStateAction,
 } from 'react';
 import { PanelLeft } from 'lucide-react';
 import styles from './Sidebar.module.scss';
 
 type SidebarContextValue = {
   open: boolean;
-  setOpen: (open: boolean) => void;
+  setOpen: Dispatch<SetStateAction<boolean>>;
   collapsed: boolean;
 };
 
@@ -154,10 +156,12 @@ export const SidebarTrigger = forwardRef<HTMLButtonElement, ButtonHTMLAttributes
     const { open, setOpen } = useSidebar('SidebarTrigger');
     const handleClick = useCallback(
       (event: MouseEvent<HTMLButtonElement>) => {
-        setOpen(!open);
         onClick?.(event);
+        if (!event.defaultPrevented) {
+          setOpen(prev => !prev);
+        }
       },
-      [onClick, open, setOpen]
+      [onClick, setOpen]
     );
 
     return (

@@ -62,7 +62,7 @@ export const ThinkingLoader = forwardRef<HTMLDivElement, ThinkingLoaderProps>(
     const controlled = phase !== undefined;
     const [internal, setInternal] = useState(0);
     const [seconds, setSeconds] = useState(0);
-    const startedAtRef = useRef(0);
+    const startedAtRef = useRef<number | null>(null);
     const wasDoneRef = useRef(false);
     const index = controlled ? clampIndex(phase, labels.length) : clampIndex(internal, labels.length);
     const visible = done
@@ -76,7 +76,10 @@ export const ThinkingLoader = forwardRef<HTMLDivElement, ThinkingLoaderProps>(
         startedAtRef.current = Date.now();
         return;
       }
-      const elapsed = Math.max(0, Math.round((Date.now() - startedAtRef.current) / 1000));
+      const elapsed =
+        startedAtRef.current === null
+          ? 0
+          : Math.max(0, Math.round((Date.now() - startedAtRef.current) / 1000));
       setSeconds(elapsed);
     }, [done]);
 

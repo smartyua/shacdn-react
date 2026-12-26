@@ -44,7 +44,9 @@ export const TimePicker = forwardRef<HTMLDivElement, TimePickerProps>(
     const [syncedValue, setSyncedValue] = useState(value);
     if (value !== undefined && value !== syncedValue) {
       setSyncedValue(value);
-      setParts(parseTime(value));
+      if (value !== formatTime(parts)) {
+        setParts(parseTime(value));
+      }
     }
 
     const buffer = useRef('');

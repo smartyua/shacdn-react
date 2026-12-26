@@ -15,7 +15,7 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
-import { composeRefs } from '../Floating/Floating';
+import { useComposedRefs } from '../Floating/Floating';
 import styles from './PasswordToggleField.module.scss';
 
 type PasswordToggleFieldContextValue = {
@@ -103,10 +103,12 @@ export const PasswordToggleField = forwardRef<HTMLDivElement, PasswordToggleFiel
       [inputId, setVisible, toggleId, visible]
     );
 
+    const composedRootRef = useComposedRefs(ref, rootRef);
+
     return (
       <PasswordToggleFieldContext.Provider value={contextValue}>
         <div
-          ref={composeRefs(ref, rootRef)}
+          ref={composedRootRef}
           data-slot="password-toggle-field"
           className={`${styles.root} ${className}`}
           {...props}
@@ -125,10 +127,11 @@ export type PasswordToggleFieldInputProps = Omit<InputHTMLAttributes<HTMLInputEl
 export const PasswordToggleFieldInput = forwardRef<HTMLInputElement, PasswordToggleFieldInputProps>(
   ({ className = '', id, autoComplete = 'current-password', ...props }, ref) => {
     const { visible, inputId, inputRef } = usePasswordToggleField();
+    const composedInputRef = useComposedRefs(ref, inputRef);
 
     return (
       <input
-        ref={composeRefs(ref, inputRef)}
+        ref={composedInputRef}
         id={id ?? inputId}
         type={visible ? 'text' : 'password'}
         autoComplete={autoComplete}

@@ -46,7 +46,9 @@ const getEnabledMenuItems = (content: HTMLDivElement | null): HTMLElement[] => {
   if (!content) {
     return [];
   }
-  return Array.from(content.querySelectorAll('[role="menuitem"]')) as HTMLElement[];
+  return Array.from(
+    content.querySelectorAll('[role="menuitem"]:not([aria-disabled="true"]):not([disabled])')
+  ) as HTMLElement[];
 };
 
 const focusMenuItem = (content: HTMLDivElement | null, index: number): void => {
@@ -62,7 +64,9 @@ const getNavTriggers = (root: HTMLElement | null): HTMLButtonElement[] => {
   if (!root) {
     return [];
   }
-  return Array.from(root.querySelectorAll('[data-nav-trigger]')) as HTMLButtonElement[];
+  return Array.from(
+    root.querySelectorAll('[data-nav-trigger]:not(:disabled):not([aria-disabled="true"])')
+  ) as HTMLButtonElement[];
 };
 
 export interface NavigationMenuProps extends HTMLAttributes<HTMLElement> {
@@ -70,8 +74,14 @@ export interface NavigationMenuProps extends HTMLAttributes<HTMLElement> {
 }
 
 export const NavigationMenu = ({ className = '', children, ...props }: NavigationMenuProps) => {
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [openId, setOpenIdState] = useState<string | null>(null);
+  const openIdRef = useRef<string | null>(null);
   const triggerNodes = useRef<Map<string, HTMLElement | null>>(new Map());
+
+  const setOpenId = useCallback((next: string | null) => {
+    openIdRef.current = next;
+    setOpenIdState(next);
+  }, []);
 
   const registerTrigger = useCallback((menuId: string, node: HTMLElement | null) => {
     if (node) {
@@ -91,17 +101,17 @@ export const NavigationMenu = ({ className = '', children, ...props }: Navigatio
   );
 
   const close = useCallback(() => {
-    setOpenId(currentOpenId => {
-      if (currentOpenId) {
-        triggerNodes.current.get(currentOpenId)?.focus();
-      }
-      return null;
-    });
+    const prevId = openIdRef.current;
+    openIdRef.current = null;
+    setOpenIdState(null);
+    if (prevId) {
+      triggerNodes.current.get(prevId)?.focus();
+    }
   }, []);
 
   const value = useMemo(
     () => ({ openId, setOpenId, registerTrigger, getTriggerRef, close }),
-    [openId, registerTrigger, getTriggerRef, close]
+    [openId, setOpenId, registerTrigger, getTriggerRef, close]
   );
 
   return (

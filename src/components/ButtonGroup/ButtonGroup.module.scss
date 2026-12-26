@@ -4,23 +4,38 @@
   display: inline-flex;
   align-items: stretch;
   border-radius: $radius-md;
-  border: $border-width solid $input;
-  background: $background;
-  overflow: hidden;
+  isolation: isolate;
 
-  & > :global(button),
-  & > :global(a) {
-    border-radius: 0;
-    border: none;
-    box-shadow: none;
+  & > * {
     position: relative;
 
-    &:not(:first-child) {
-      border-left: $border-width solid $input;
+    &:not(:first-child):not(:last-child),
+    &:not(:first-child):not(:last-child) > :global(button),
+    &:not(:first-child):not(:last-child) > :global(a) {
+      border-radius: 0;
     }
 
-    &:focus-visible {
-      z-index: 1;
+    &:first-child:not(:last-child),
+    &:first-child:not(:last-child) > :global(button),
+    &:first-child:not(:last-child) > :global(a) {
+      border-top-right-radius: 0;
+      border-bottom-right-radius: 0;
+    }
+
+    &:last-child:not(:first-child),
+    &:last-child:not(:first-child) > :global(button),
+    &:last-child:not(:first-child) > :global(a) {
+      border-top-left-radius: 0;
+      border-bottom-left-radius: 0;
+    }
+
+    &:not(:first-child) {
+      margin-left: calc(-1 * #{$border-width});
+    }
+
+    &:focus-visible,
+    &:has(:focus-visible) {
+      z-index: 2;
     }
   }
 }
@@ -32,13 +47,15 @@
   font-size: $font-size-sm;
   color: $muted-foreground;
   background: $muted;
-  border-left: $border-width solid $input;
+  border: $border-width solid $input;
+  border-radius: $radius-md;
   user-select: none;
 }
 
 .separator {
   align-self: stretch;
-  width: 1px;
+  width: $border-width;
   min-height: $control-h-md;
-  background: $input;
+  background: $border;
+  z-index: 1;
 }

@@ -39,15 +39,19 @@ Class names in TSX: `cn(styles.button, variant && styles[variant], className)` f
 | `$control-h-lg` | 2.25rem (36px) | button lg |
 | `$control-px` | 0.625rem | horizontal padding |
 
-## Color tokens
+## Color tokens & dark-mode surface hierarchy
 
-All colors are `hsl(var(--…))` wrappers: `$background`, `$foreground`, `$card`, `$primary`, `$secondary`, `$muted`, `$accent`, `$destructive`, `$warning`, `$success`, `$border`, `$input`, `$ring`.
+All colors are `hsl(var(--…))` wrappers: `$background`, `$foreground`, `$card`, `$popover`, `$primary`, `$secondary`, `$muted`, `$accent`, `$destructive`, `$warning`, `$success`, `$border`, `$input`, `$ring`.
+
+In dark mode, depth is established through surface luminance rather than heavy borders:
+- `$background` (`3.9%`) → `$card` (`9%`) → `$popover` / `$muted` (`14.9%`) → elevated active pill (`TabsTrigger`, `SegmentedControl`, `ToggleGroupItem`).
+- Child primitives (`Accordion`, `Table`, `ChartContainer`, `Calendar`, `Item` default, `Empty`, `CodeBlock`, `DataList`) stay borderless inside `Card` or `Dialog` (no box-in-box).
 
 Themes: light (default), `dark`, plus schemes `blue` | `green` | `purple` | `orange` | `rose` via `data-theme` on `<html>`.
 
 ## Motion
 
-`$transition-fast` / `$transition-base` / `$transition-slow`, overlay enter/exit (`$overlay-enter`, `$content-enter`). Respect `prefers-reduced-motion` (already in `globals.scss`).
+`$transition-press` (100ms), `$transition-fast` (120ms), `$transition-base` (180ms), `$transition-slow` (260ms), overlay enter/exit (`$overlay-enter`, `$overlay-exit`, `$drawer-enter`, `$drawer-exit`). Floating popups scale from `--floating-transform-origin`; `Collapsible` animates height via CSS Grid `0fr -> 1fr`. Never use `transition: all`. Respect `prefers-reduced-motion` (handled globally in `globals.scss`).
 
 ## Copy checklist
 

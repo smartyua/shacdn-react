@@ -51,20 +51,25 @@ export const ExpandableText = forwardRef<HTMLDivElement, ExpandableTextProps>(
     const [overflowing, setOverflowing] = useState(false);
     const [fullHeight, setFullHeight] = useState<number | null>(null);
     const bodyRef = useRef<HTMLDivElement>(null);
+    const innerRef = useRef<HTMLDivElement>(null);
     const contentId = useId();
 
     useLayoutEffect(() => {
       const node = bodyRef.current;
-      if (!node) return;
+      const inner = innerRef.current;
+      if (!node || !inner) return;
       const measure = () => {
         const collapsedHeight = resolveLineHeight(getComputedStyle(node)) * lines;
-        setFullHeight(node.scrollHeight);
-        setOverflowing(node.scrollHeight > collapsedHeight + 1);
+        const nextHeight = inner.scrollHeight || node.scrollHeight;
+        const nextOverflow = nextHeight > collapsedHeight + 1;
+        setFullHeight(prev => (prev === nextHeight ? prev : nextHeight));
+        setOverflowing(prev => (prev === nextOverflow ? prev : nextOverflow));
       };
       measure();
       if (typeof ResizeObserver === 'undefined') return;
       const observer = new ResizeObserver(measure);
       observer.observe(node);
+      observer.observe(inner);
       return () => observer.disconnect();
     }, [lines, children]);
 
@@ -86,11 +91,11 @@ export const ExpandableText = forwardRef<HTMLDivElement, ExpandableTextProps>(
           style={
             {
               '--lines': lines,
-              '--full-height': fullHeight ? `${fullHeight}px` : 'none',
+              '--full-height': overflowing && fullHeight ? `${fullHeight}px` : 'none',
             } as CSSProperties
           }
         >
-          {children}
+          <div ref={innerRef}>{children}</div>
         </div>
         {overflowing ? (
           <button

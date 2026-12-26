@@ -181,7 +181,18 @@
   border: $border-width solid $border;
   background: $popover;
   color: $popover-foreground;
+  box-shadow: $shadow-floating;
   min-width: 12rem;
+  transform-origin: var(--floating-transform-origin, center);
+  animation: shacdn-floating-enter $content-enter;
+}
+
+.list[data-side='top'] {
+  animation-name: shacdn-floating-enter-top;
+}
+
+.list[data-side='bottom'] {
+  animation-name: shacdn-floating-enter-bottom;
 }
 
 .option {

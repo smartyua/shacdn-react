@@ -1,57 +1,45 @@
 ---
-description: Design system variables and styling conventions
+description: Design system variables, surface hierarchy, and styling conventions
 globs: "**/*.scss"
 alwaysApply: false
 ---
 
 # Design System
 
-All design tokens are centralized in `src/styles/variables.scss`.
+All design tokens live in `src/styles/variables.scss` (SCSS wrappers + `alpha()`) and `src/styles/globals.scss` (CSS custom properties for light, `dark`, and color schemes).
 
-## Color System (HSL)
-Based on shadcn/ui design system:
+## Color & Surface Hierarchy (shadcn v4 Neutral)
 
-```scss
-$primary: hsl(222.2, 47.4%, 11.2%);
-$primary-foreground: hsl(210, 40%, 98%);
-$secondary: hsl(210, 40%, 96.1%);
-$destructive: hsl(0, 84.2%, 60.2%);
-$border: hsl(214.3, 31.8%, 91.4%);
-$ring: hsl(222.2, 84%, 4.9%);
-```
+Tokens wrap CSS custom properties (`$primary: hsl(var(--primary))`), never hardcoded HSL literals:
 
-## Spacing Scale
-- `$spacing-xs`: 0.25rem (4px)
-- `$spacing-sm`: 0.5rem (8px)
-- `$spacing-md`: 1rem (16px)
-- `$spacing-lg`: 1.5rem (24px)
-- `$spacing-xl`: 2rem (32px)
+- **Dark-mode elevation ramp** (depth by surface luminance, not bright borders):
+  1. `$background` (`3.9%` lightness) — page canvas
+  2. `$card` (`9.0%`) — `Card`, `Sidebar`, raised containers
+  3. `$popover` / `$muted` (`14.9%`) — `Dialog`, `Drawer`, `Popover`, `DropdownMenu`, `SelectContent`, `Toast`, `TabsList` track
+  4. Elevated active pill (`~20%+` + `$shadow-xs`) — active `TabsTrigger`, `SegmentedControl` indicator, active `ToggleGroupItem`
+- **Translucent borders trap**: `--border` and `--input` already carry alpha in dark mode (`0 0% 100% / 0.1`). **Never** write `hsl(var(--border) / 0.5)` — always use `alpha($border, 50%)`.
+- **Border restraint**: Outer frames (`Card`, `DialogContent`, `DrawerContent`, `PopoverContent`) own `1px solid $border`. Embedded primitives (`Accordion`, `Table`, `ChartContainer`, `Calendar`, `Item` default, `Empty`, `CodeBlock`, `DataList`) stay borderless; separate inner groups with `$muted` background fills or spacing.
 
-## Control heights (shadcn / Tailwind parity)
-- `$control-h-xs`: 1.5rem (24px, h-6)
-- `$control-h-sm`: 1.75rem (28px, h-7)
-- `$control-h-md`: 2rem (32px, h-8 — default button/input)
-- `$control-h-lg`: 2.25rem (36px, h-9)
-- `$control-px`: 0.625rem (horizontal padding, px-2.5)
-
-## Border Radius
-- `$radius-xs` to `$radius-xl` (0.375rem to 0.875rem)
+## Spacing & Control Heights
+- Spacing: `$spacing-xs` (4px), `$spacing-sm` (8px), `$spacing-md` (16px), `$spacing-lg` (24px), `$spacing-xl` (32px)
+- Control heights: `$control-h-xs` (24px), `$control-h-sm` (28px), `$control-h-md` (32px default), `$control-h-lg` (36px), horizontal padding `$control-px` (10px)
+- Radii: `$radius-xs` (0.375rem) to `$radius-xl` (0.875rem); controls use `$radius-md`, cards/overlays use `$radius-lg`
 
 ## Typography
-- Font family: `$font-sans` (system fonts)
-- Sizes: `$font-size-xs` to `$font-size-xl` (0.75rem to 1.25rem)
+- Sans: `$font-sans`; Monospace: `$font-mono`
+- Sizes: `$font-size-xs` (12px) to `$font-size-xl` (20px)
 
-## Transitions
-- `$transition-fast`: 120ms
-- `$transition-base`: 180ms
-- `$transition-slow`: 260ms
+## Motion
+- Transitions: `$transition-press` (100ms), `$transition-fast` (120ms), `$transition-base` (180ms), `$transition-slow` (260ms)
+- Overlays: `$overlay-enter` (`$ease-spring`), `$overlay-exit`, `$drawer-enter` / `$drawer-exit` (`$ease-drawer`)
+- Specify exact properties (`background-color`, `color`, `border-color`, `opacity`, `transform`, `box-shadow`) — never `transition: all`.
 
 ## Links
-- A link styled as a button (`Button` with `href`, every variant except `link`) has `text-decoration: none` at rest, on hover, and on focus. Do not underline it.
-- A text link (prose `<a>`, or `Button` `variant="link"`) changes color on hover: `$primary` to `$muted-foreground`, with `color $transition-fast`. An underline may stay. Dropping the underline is not the hover.
+- A link styled as a button (`Button` with `href`, every variant except `link`) has `text-decoration: none` at rest, on hover, and on focus.
+- A text link (prose `<a>`, or `Button` `variant="link"`) transitions `color $transition-fast` from `$primary` to `$muted-foreground` on hover.
 
 ## Usage Rule
-Always import variables with `@use` (not `@import`):
+Always import variables with `@use` (never `@import`):
 
 ```scss
 @use '../../styles/variables.scss' as *;

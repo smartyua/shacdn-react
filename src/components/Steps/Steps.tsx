@@ -1,5 +1,6 @@
 import {
   Children,
+  Fragment,
   createContext,
   forwardRef,
   isValidElement,
@@ -10,6 +11,7 @@ import {
   type HTMLAttributes,
   type KeyboardEvent,
   type MouseEvent,
+  type ReactNode,
 } from 'react';
 import { Check } from 'lucide-react';
 import styles from './Steps.module.scss';
@@ -64,16 +66,25 @@ export const Steps = forwardRef<HTMLOListElement, StepsProps>(
       [onValueChange, value]
     );
 
-    const stepValues = useMemo(() => {
-      const values: string[] = [];
-      Children.forEach(children, child => {
-        if (isValidElement(child) && child.type === StepsItem) {
-          const itemProps = child.props as StepsItemProps;
-          values.push(itemProps.value);
+    const collectStepValues = (nodes: ReactNode, acc: string[]): void => {
+      Children.forEach(nodes, child => {
+        if (!isValidElement(child)) return;
+        if (child.type === StepsItem) {
+          acc.push((child.props as StepsItemProps).value);
+        } else if (child.type === Fragment) {
+          collectStepValues((child.props as { children?: ReactNode }).children, acc);
         }
       });
-      return values;
-    }, [children]);
+    };
+
+    const rawStepValues: string[] = [];
+    collectStepValues(children, rawStepValues);
+    const stepValuesJson = JSON.stringify(rawStepValues);
+
+    const stepValues = useMemo(
+      () => JSON.parse(stepValuesJson) as string[],
+      [stepValuesJson]
+    );
 
     const contextValue = useMemo(
       () => ({
@@ -112,7 +123,7 @@ export interface StepsItemProps extends HTMLAttributes<HTMLLIElement> {
 }
 
 export const StepsItem = forwardRef<HTMLLIElement, StepsItemProps>(
-  ({ value, title, description, disabled = false, className, ...props }, ref) => {
+  ({ value, title, description, disabled = false, className, onClick, onKeyDown, ...props }, ref) => {
     const { value: currentValue, onValueChange, stepValues } = useStepsContext();
 
     const currentIndex = stepValues.indexOf(currentValue);
@@ -123,7 +134,7 @@ export const StepsItem = forwardRef<HTMLLIElement, StepsItemProps>(
     const isClickable = !disabled && (isCompleted || isUpcoming);
 
     const handleClick = (e: MouseEvent<HTMLLIElement>) => {
-      props.onClick?.(e);
+      onClick?.(e);
       if (e.defaultPrevented || !isClickable) {
         return;
       }
@@ -131,7 +142,7 @@ export const StepsItem = forwardRef<HTMLLIElement, StepsItemProps>(
     };
 
     const handleKeyDown = (e: KeyboardEvent<HTMLLIElement>) => {
-      props.onKeyDown?.(e);
+      onKeyDown?.(e);
       if (e.defaultPrevented || !isClickable) {
         return;
       }

@@ -156,27 +156,34 @@
   border-radius: 50%;
 
   &[data-tone='danger'] {
-    background: hsl(348, 93%, 68%);
+    background: $destructive;
   }
 
   &[data-tone='warn'] {
-    background: hsl(43, 96%, 56%);
+    background: $warning;
   }
 
   &[data-tone='ok'] {
-    background: hsl(152, 69%, 50%);
+    background: $success;
   }
 }
 
 .urlField {
   flex: 1;
-  font-family: monospace;
+  font-family: $font-mono;
   font-size: $font-size-xs;
   padding: $spacing-xs $spacing-sm;
   border-radius: $radius-sm;
   background-color: $background;
   color: $muted-foreground;
-  border: 1px solid color-mix(in srgb, $border 85%, transparent);
+  border: $border-width solid color-mix(in srgb, $border 85%, transparent);
+}
+
+.previewBody {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-md;
+  padding: $spacing-lg;
 }
 
 .previewToolbar {
@@ -332,10 +339,9 @@
   border-radius: $radius-lg;
   background-color: $muted;
   color: $foreground;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, monospace;
+  font-family: $font-mono;
   font-size: $font-size-sm;
   line-height: 1.65;
-  border: 1px solid $border;
   max-width: 100%;
   overflow-x: auto;
 
@@ -405,15 +411,5 @@
   span {
     color: $muted-foreground;
     font-size: $font-size-xs;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  *,
-  ::before {
-    animation-duration: 0.001ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.001ms !important;
-    scroll-behavior: auto !important;
   }
 }

@@ -41,7 +41,8 @@ export type BarChartProps = HTMLAttributes<SVGSVGElement> & {
 export const BarChart = forwardRef<SVGSVGElement, BarChartProps>(
   ({ data, maxValue, showLegend = true, className = '', ...props }, ref) => {
     const gradientId = useId();
-    const max = maxValue ?? Math.max(...data.map((d) => d.value), 1);
+    const rawMax = maxValue ?? Math.max(...data.map((d) => (Number.isFinite(d.value) ? d.value : 0)), 1);
+    const max = Number.isFinite(rawMax) && rawMax > 0 ? rawMax : 1;
     const width = 400;
     const height = 192;
     const padding = { top: 8, right: 8, bottom: 28, left: 8 };
@@ -81,7 +82,8 @@ export const BarChart = forwardRef<SVGSVGElement, BarChartProps>(
             y2={height - padding.bottom}
           />
           {data.map((point, index) => {
-            const barH = (point.value / max) * innerH;
+            const safeVal = Number.isFinite(point.value) ? Math.max(0, point.value) : 0;
+            const barH = Math.min(innerH, (safeVal / max) * innerH);
             const x = padding.left + index * (barWidth + barGap);
             const y = padding.top + innerH - barH;
             return (
@@ -425,28 +427,34 @@ const formatSigned = (value: number): string => {
 };
 
 const niceStep = (rough: number): number => {
-  if (!(rough > 0)) return 1;
-  const power = 10 ** Math.floor(Math.log10(rough));
-  const fraction = rough / power;
+  if (!Number.isFinite(rough) || !(rough > 0)) return 1;
+  const clampedRough = Math.max(rough, 1e-300);
+  const power = 10 ** Math.floor(Math.log10(clampedRough));
+  if (!Number.isFinite(power) || !(power > 0)) return 1;
+  const fraction = clampedRough / power;
   const nice = fraction <= 1 ? 1 : fraction <= 2 ? 2 : fraction <= 5 ? 5 : 10;
   return nice * power;
 };
 
 const buildScale = (values: number[]) => {
-  const rawMin = Math.min(0, ...values);
-  const rawMax = Math.max(0, ...values);
+  const finiteValues = values.filter(Number.isFinite);
+  const rawMin = Math.min(0, ...finiteValues);
+  const rawMax = Math.max(0, ...finiteValues);
   const span = rawMax - rawMin || 1;
   let step = niceStep(span / 4);
-  while ((rawMax - rawMin) / step > 7) {
+  let guard = 0;
+  while ((rawMax - rawMin) / step > 7 && guard < 64) {
     step *= 2;
+    guard += 1;
   }
   const min = Math.floor(rawMin / step) * step;
   const max = Math.ceil(rawMax / step) * step || step;
   const count = Math.round((max - min) / step);
-  const ticks = Array.from({ length: count + 1 }, (_, index) => {
+  const rawTicks = Array.from({ length: count + 1 }, (_, index) => {
     const tick = min + index * step;
     return Math.abs(tick) < step / 1e6 ? 0 : Number(tick.toFixed(6));
   });
+  const ticks = Array.from(new Set(rawTicks));
   return { min, max, ticks };
 };
 

@@ -3,8 +3,10 @@ import {
   cloneElement,
   createContext,
   isValidElement,
+  memo,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -19,7 +21,7 @@ type Orientation = 'horizontal' | 'vertical';
 
 type GroupContextValue = {
   orientation: Orientation;
-  sizes: number[];
+  getSizes: () => number[];
   setSizes: (next: number[]) => void;
 };
 
@@ -67,18 +69,33 @@ export const ResizablePanelGroup = ({
   ...props
 }: ResizablePanelGroupProps) => {
   const childArray = Children.toArray(children);
-  const initialSizes = useMemo(
-    () =>
-      normalizeSizes(
-        childArray.filter(isPanel).map((panel) => parseDefaultSize(panel.props.defaultSize))
-      ),
-    [childArray]
+  const panelChildren = childArray.filter(isPanel);
+  const panelCount = panelChildren.length;
+  const [sizes, setSizes] = useState(() =>
+    normalizeSizes(panelChildren.map((panel) => parseDefaultSize(panel.props.defaultSize)))
   );
-  const [sizes, setSizes] = useState(initialSizes);
+  const [syncedPanelCount, setSyncedPanelCount] = useState(panelCount);
+
+  if (panelCount !== syncedPanelCount) {
+    setSyncedPanelCount(panelCount);
+    setSizes(
+      normalizeSizes(
+        panelChildren.map((panel, idx) => sizes[idx] ?? parseDefaultSize(panel.props.defaultSize))
+      )
+    );
+  }
+
+  const sizesRef = useRef(sizes);
+
+  useEffect(() => {
+    sizesRef.current = sizes;
+  }, [sizes]);
+
+  const getSizes = useCallback(() => sizesRef.current, []);
 
   const value = useMemo(
-    () => ({ orientation, sizes, setSizes }),
-    [orientation, sizes]
+    () => ({ orientation, getSizes, setSizes }),
+    [orientation, getSizes]
   );
 
   const { nodes: rendered } = childArray.reduce<{
@@ -162,57 +179,76 @@ export type ResizableHandleProps = HTMLAttributes<HTMLButtonElement> & {
   handleIndex?: number;
 };
 
-export const ResizableHandle = ({
+export const ResizableHandle = memo(({
   withHandle = false,
   handleIndex = 0,
   className = '',
+  onPointerDown: userPointerDown,
+  onPointerMove: userPointerMove,
+  onPointerUp: userPointerUp,
+  onPointerCancel: userPointerCancel,
   ...props
 }: ResizableHandleProps) => {
-  const { orientation, sizes, setSizes } = useGroupContext('ResizableHandle');
+  const { orientation, getSizes, setSizes } = useGroupContext('ResizableHandle');
   const activeRef = useRef(false);
-  const startRef = useRef({ pointer: 0, sizes: [] as number[] });
+  const startRef = useRef({ pointer: 0, totalPx: 0, sizes: [] as number[] });
+  const rafRef = useRef<number>(0);
+
+  useEffect(() => () => cancelAnimationFrame(rafRef.current), []);
 
   const handlePointerDown = useCallback(
     (event: ReactPointerEvent<HTMLButtonElement>) => {
+      userPointerDown?.(event);
+      if (event.defaultPrevented || event.button !== 0) return;
       activeRef.current = true;
+      const group = event.currentTarget.parentElement;
+      const rect = group?.getBoundingClientRect();
       startRef.current = {
         pointer: orientation === 'horizontal' ? event.clientX : event.clientY,
-        sizes: [...sizes],
+        totalPx: rect ? (orientation === 'horizontal' ? rect.width : rect.height) : 0,
+        sizes: [...getSizes()],
       };
-      event.currentTarget.setPointerCapture(event.pointerId);
+      event.currentTarget.setPointerCapture?.(event.pointerId);
       event.currentTarget.dataset.active = 'true';
     },
-    [orientation, sizes]
+    [orientation, getSizes, userPointerDown]
   );
 
   const handlePointerMove = useCallback(
     (event: ReactPointerEvent<HTMLButtonElement>) => {
-      if (!activeRef.current) return;
-      const group = event.currentTarget.parentElement;
-      if (!group) return;
-
-      const rect = group.getBoundingClientRect();
-      const totalPx = orientation === 'horizontal' ? rect.width : rect.height;
+      userPointerMove?.(event);
+      if (event.defaultPrevented || !activeRef.current) return;
+      let totalPx = startRef.current.totalPx;
+      if (totalPx <= 0) {
+        const rect = event.currentTarget.parentElement?.getBoundingClientRect();
+        totalPx = rect ? (orientation === 'horizontal' ? rect.width : rect.height) : 0;
+      }
       if (totalPx <= 0) return;
 
-      const deltaPx =
-        (orientation === 'horizontal' ? event.clientX : event.clientY) - startRef.current.pointer;
-      const deltaPercent = (deltaPx / totalPx) * 100;
-      const next = [...startRef.current.sizes];
-      const i = Math.min(handleIndex, Math.max(0, next.length - 2));
-      const pairSum = (startRef.current.sizes[i] ?? 50) + (startRef.current.sizes[i + 1] ?? 50);
-      const left = Math.max(8, Math.min(pairSum - 8, (next[i] ?? 50) + deltaPercent));
-      next[i] = left;
-      next[i + 1] = pairSum - left;
-      setSizes(normalizeSizes(next));
+      const pointer = orientation === 'horizontal' ? event.clientX : event.clientY;
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = requestAnimationFrame(() => {
+        const deltaPx = pointer - startRef.current.pointer;
+        const deltaPercent = (deltaPx / totalPx) * 100;
+        const next = [...startRef.current.sizes];
+        const i = Math.min(handleIndex, Math.max(0, next.length - 2));
+        const pairSum = (startRef.current.sizes[i] ?? 50) + (startRef.current.sizes[i + 1] ?? 50);
+        const left = Math.max(8, Math.min(pairSum - 8, (next[i] ?? 50) + deltaPercent));
+        next[i] = left;
+        next[i + 1] = pairSum - left;
+        setSizes(normalizeSizes(next));
+      });
     },
-    [handleIndex, orientation, setSizes]
+    [handleIndex, orientation, setSizes, userPointerMove]
   );
 
-  const handlePointerUp = useCallback((event: ReactPointerEvent<HTMLButtonElement>) => {
+  const stopResize = useCallback((event: ReactPointerEvent<HTMLButtonElement>) => {
     activeRef.current = false;
+    cancelAnimationFrame(rafRef.current);
     delete event.currentTarget.dataset.active;
-    event.currentTarget.releasePointerCapture(event.pointerId);
+    if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
   }, []);
 
   return (
@@ -221,13 +257,20 @@ export const ResizableHandle = ({
       aria-label="Resize panel"
       data-resize-handle=""
       className={`${styles.handle} ${styles[`handle--${orientation}`]} ${withHandle ? styles['handle--withGrip'] : ''} ${className}`}
+      {...props}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
-      onPointerUp={handlePointerUp}
-      onPointerCancel={handlePointerUp}
-      {...props}
+      onPointerUp={e => {
+        userPointerUp?.(e);
+        stopResize(e);
+      }}
+      onPointerCancel={e => {
+        userPointerCancel?.(e);
+        stopResize(e);
+      }}
+      onLostPointerCapture={stopResize}
     />
   );
-};
+});
 
 ResizableHandle.displayName = 'ResizableHandle';

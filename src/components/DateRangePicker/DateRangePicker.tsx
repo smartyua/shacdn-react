@@ -52,6 +52,10 @@ export const DateRangePicker = forwardRef<HTMLDivElement, DateRangePickerProps>(
     const triggerRef = useRef<HTMLButtonElement>(null);
     const contentRef = useRef<HTMLDivElement>(null);
 
+    if (disabled && isOpen) {
+      setIsOpen(false);
+    }
+
     const selectedRange = value !== undefined ? value : internalValue;
 
     const close = useCallback(() => {
@@ -90,6 +94,15 @@ export const DateRangePicker = forwardRef<HTMLDivElement, DateRangePickerProps>(
 
     const display = formatRangeLabel(selectedRange, placeholder);
 
+    const handleFocusLeave = (relatedTarget: EventTarget | null) => {
+      const next = relatedTarget as Node | null;
+      if (!next) return;
+      if (triggerRef.current?.contains(next) || contentRef.current?.contains(next)) {
+        return;
+      }
+      setIsOpen(false);
+    };
+
     return (
       <div ref={ref} className={`${styles.wrapper} ${className}`} data-slot="date-range-picker">
         {label ? <span className={styles.label}>{label}</span> : null}
@@ -99,8 +112,11 @@ export const DateRangePicker = forwardRef<HTMLDivElement, DateRangePickerProps>(
             type="button"
             className={styles.trigger}
             onClick={() => !disabled && setIsOpen(!isOpen)}
+            onBlur={e => {
+              if (isOpen) handleFocusLeave(e.relatedTarget);
+            }}
             disabled={disabled}
-            aria-expanded={isOpen}
+            aria-expanded={isOpen && !disabled}
             aria-haspopup="dialog"
             aria-label="Date range"
             data-slot="date-range-picker-trigger"
@@ -125,6 +141,7 @@ export const DateRangePicker = forwardRef<HTMLDivElement, DateRangePickerProps>(
                 aria-label="Choose date range"
                 data-slot="date-range-picker-content"
                 style={style}
+                onBlur={e => handleFocusLeave(e.relatedTarget)}
                 {...floatingProps}
               >
                 <Calendar

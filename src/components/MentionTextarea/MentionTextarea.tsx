@@ -87,21 +87,28 @@ const COPY_STYLES = [
 
 const getCaretPoint = (
   textarea: HTMLTextAreaElement,
-  position: number
+  position: number,
+  mirrorHolder: { current: HTMLDivElement | null }
 ): { x: number; y: number } => {
-  const mirror = document.createElement('div');
-  const computed = window.getComputedStyle(textarea);
-  mirror.setAttribute('aria-hidden', 'true');
+  let mirror = mirrorHolder.current;
+  if (!mirror) {
+    mirror = document.createElement('div');
+    mirror.setAttribute('aria-hidden', 'true');
+    const mirrorStyle = mirror.style;
+    mirrorStyle.position = 'fixed';
+    mirrorStyle.top = '0';
+    mirrorStyle.left = '0';
+    mirrorStyle.visibility = 'hidden';
+    mirrorStyle.pointerEvents = 'none';
+    mirrorStyle.overflow = 'hidden';
+    mirrorStyle.whiteSpace = 'pre-wrap';
+    mirrorStyle.wordWrap = 'break-word';
+    mirrorStyle.height = 'auto';
+    mirrorHolder.current = mirror;
+  }
 
+  const computed = window.getComputedStyle(textarea);
   const mirrorStyle = mirror.style;
-  mirrorStyle.position = 'fixed';
-  mirrorStyle.top = '0';
-  mirrorStyle.left = '0';
-  mirrorStyle.visibility = 'hidden';
-  mirrorStyle.overflow = 'hidden';
-  mirrorStyle.whiteSpace = 'pre-wrap';
-  mirrorStyle.wordWrap = 'break-word';
-  mirrorStyle.height = 'auto';
 
   for (const key of COPY_STYLES) {
     mirrorStyle.setProperty(
@@ -171,8 +178,19 @@ export const MentionTextarea = forwardRef<HTMLTextAreaElement, MentionTextareaPr
 
     const textareaRef = useRef<HTMLTextAreaElement | null>(null);
     const backdropRef = useRef<HTMLDivElement>(null);
+    const caretRafRef = useRef<number | null>(null);
+
+    const cancelCaretRaf = useCallback(() => {
+      if (caretRafRef.current !== null) {
+        cancelAnimationFrame(caretRafRef.current);
+        caretRafRef.current = null;
+      }
+    }, []);
+
+    useEffect(() => () => cancelCaretRaf(), [cancelCaretRaf]);
     const listRef = useRef<HTMLUListElement>(null);
     const rootRef = useRef<HTMLDivElement>(null);
+    const mirrorRef = useRef<HTMLDivElement | null>(null);
 
     const [caret, setCaret] = useState(0);
     const [activeIndex, setActiveIndex] = useState(0);
@@ -198,18 +216,22 @@ export const MentionTextarea = forwardRef<HTMLTextAreaElement, MentionTextareaPr
       [value, caret]
     );
 
+    const triggerType = trigger?.type;
+    const triggerStart = trigger?.start;
+    const triggerQuery = trigger?.query ?? '';
+
     const mentionItems = useMemo(
       () =>
-        trigger?.type === 'mention' ? filterUsers(users, trigger.query) : [],
-      [trigger, users]
+        triggerType === 'mention' ? filterUsers(users, triggerQuery) : [],
+      [triggerType, triggerQuery, users]
     );
 
     const commandItems = useMemo(
       () =>
-        trigger?.type === 'command'
-          ? filterCommands(commands, trigger.query)
+        triggerType === 'command'
+          ? filterCommands(commands, triggerQuery)
           : [],
-      [trigger, commands]
+      [triggerType, triggerQuery, commands]
     );
 
     const triggerKey = trigger
@@ -260,23 +282,24 @@ export const MentionTextarea = forwardRef<HTMLTextAreaElement, MentionTextareaPr
 
     const syncCaretMetrics = useCallback(() => {
       const el = textareaRef.current;
-      if (!el || !trigger) {
+      if (!el) {
         setAnchorPoint(null);
         return;
       }
-      setAnchorPoint(getCaretPoint(el, el.selectionStart ?? caret));
-    }, [trigger, caret]);
+      const next = getCaretPoint(el, el.selectionStart ?? el.value.length, mirrorRef);
+      setAnchorPoint(prev => (prev && prev.x === next.x && prev.y === next.y ? prev : next));
+    }, []);
 
     useLayoutEffect(() => {
       if (open) {
         syncCaretMetrics();
         setActiveIndex(0);
       } else {
-        setAnchorPoint(null);
+        setAnchorPoint(prev => (prev === null ? prev : null));
       }
-    }, [open, trigger?.type, trigger?.start, trigger?.query, syncCaretMetrics]);
+    }, [open, triggerType, triggerStart, triggerQuery, syncCaretMetrics]);
 
-    const usersKey = users.map(u => `${u.id}:${u.handle}`).join('|');
+    const usersKey = useMemo(() => users.map(u => `${u.id}:${u.handle}`).join('|'), [users]);
     useEffect(() => {
       onMentionsChange?.(extractMentions(value, users));
       // Intentionally keyed by usersKey so typing emits from change handlers only.
@@ -320,7 +343,9 @@ export const MentionTextarea = forwardRef<HTMLTextAreaElement, MentionTextareaPr
             target: el,
             currentTarget: el,
           } as ChangeEvent<HTMLTextAreaElement>);
-          requestAnimationFrame(() => {
+          cancelCaretRaf();
+          caretRafRef.current = requestAnimationFrame(() => {
+            caretRafRef.current = null;
             el.focus();
             el.setSelectionRange(nextCaret, nextCaret);
             setCaret(nextCaret);
@@ -337,6 +362,7 @@ export const MentionTextarea = forwardRef<HTMLTextAreaElement, MentionTextareaPr
         onChange,
         emitMentions,
         closeSuggestion,
+        cancelCaretRaf,
       ]
     );
 
@@ -357,7 +383,9 @@ export const MentionTextarea = forwardRef<HTMLTextAreaElement, MentionTextareaPr
             target: el,
             currentTarget: el,
           } as ChangeEvent<HTMLTextAreaElement>);
-          requestAnimationFrame(() => {
+          cancelCaretRaf();
+          caretRafRef.current = requestAnimationFrame(() => {
+            caretRafRef.current = null;
             el.focus();
             el.setSelectionRange(nextCaret, nextCaret);
             setCaret(nextCaret);
@@ -376,6 +404,7 @@ export const MentionTextarea = forwardRef<HTMLTextAreaElement, MentionTextareaPr
         emitMentions,
         onCommand,
         closeSuggestion,
+        cancelCaretRaf,
       ]
     );
 
@@ -404,6 +433,11 @@ export const MentionTextarea = forwardRef<HTMLTextAreaElement, MentionTextareaPr
         if (items.length > 0) {
           setActiveIndex(prev => (prev <= 0 ? items.length - 1 : prev - 1));
         }
+        return;
+      }
+
+      if (e.key === 'Tab' && items.length === 0) {
+        closeSuggestion();
         return;
       }
 

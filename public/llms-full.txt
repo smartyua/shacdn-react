@@ -16,13 +16,18 @@ Import `src/styles/theme-init` and `src/styles/globals.scss` once in the app ent
 
 ## MCP server
 
-Local stdio server (`mcp/shacdn-server`). Tools: list_components, search_components, get_component, get_component_bundle, get_install_command, get_design_system, get_integration_guide, install_to_project, list_screen_patterns, get_screen_pattern.
+Local stdio server (`mcp/shacdn-server`). Tools: list_components, search_components, get_component_contract, compose_components, get_component, get_component_bundle, get_install_command, get_design_system, get_integration_guide, install_to_project, list_screen_patterns, get_screen_pattern.
 
 ## Rules for agents
 
-- Use tokens from `variables.scss` (`$primary`, `$border`, `$control-h-md`, …); never hardcode colors.
+- Prefer `get_component_contract` (compact Props/slots/asChild/providers) and `compose_components` (multi-component wiring & anti-pattern checks) before fetching full source bundles.
+- Use tokens from `variables.scss` (`$primary`, `$border`, `$control-h-md`, …); never hardcode hex/HSL colors or `transition: all`.
 - `--border` and `--input` carry alpha in dark mode: use `alpha($border, 50%)`, not `hsl(var(--border) / 0.5)`.
-- Components use relative imports only; keep the folder layout `components/Name/Name.tsx`.
+- Border restraint: `Card`, `DialogContent`, `DrawerContent`, and `PopoverContent` own the outer border; child primitives (`Accordion`, `Table`, `ChartContainer`, `Calendar`, `Item` default, `Empty`, `CodeBlock`, `DataList`) are borderless by default — do not wrap them in extra bordered containers.
+- Dark-mode elevation ramp: `$background` (3.9%) < `$card` (9%) < `$popover` / `$muted` (14.9%) < active pill.
+- Trigger wiring: pass `asChild` on `DropdownMenuTrigger`, `PopoverTrigger`, `TooltipTrigger`, `HoverCardTrigger`, and `CollapsibleTrigger` when wrapping `<Button>`; pass `href` to `<Button>` for links.
+- Re-render rule: call `useToastActions()` (not `useToast()`) in components that only trigger toasts; wrap app/toolbar root in `<TooltipProvider>` for instant tooltip warm-handoff; use `<Dialog instant>` (via `CommandDialog`) for `⌘K` palettes.
+- Components use relative imports only; keep the folder layout `components/Name/Name.tsx`. Never copy demo-only `Locale` or `SiteHeader`.
 - Arrow functions, `forwardRef`, `displayName`, and correct ARIA roles are part of every component.
 
 ## Components
@@ -634,7 +639,7 @@ import { DotField } from './components/DotField/DotField';
 Side panel / sheet overlay.
 
 - Use for: drawer, sidebar, sheet, panel
-- Exports: `Drawer`, `DrawerContent`, `DrawerHeader`, `DrawerTitle`, `DrawerDescription`
+- Exports: `Drawer`, `DrawerContent`, `DrawerHeader`, `DrawerFooter`, `DrawerTitle`, `DrawerDescription`
 - Folder: `src/components/Drawer/`
 - Depends on: Modal
 - Install: `npm run shacdn:install -- /path/to/your-app --components Drawer`
@@ -662,7 +667,7 @@ import { DropdownMenu } from './components/DropdownMenu/DropdownMenu';
 Empty state placeholder.
 
 - Use for: empty, no data, placeholder
-- Exports: `Empty`
+- Exports: `Empty`, `EmptyHeader`, `EmptyMedia`, `EmptyTitle`, `EmptyDescription`, `EmptyContent`
 - Folder: `src/components/Empty/`
 - Depends on: nothing else in shacdn
 - Install: `npm run shacdn:install -- /path/to/your-app --components Empty`
@@ -911,10 +916,10 @@ import { InputOTP } from './components/InputOTP/InputOTP';
 
 ### Item
 
-List item row pattern.
+List item row pattern (borderless default, outline, or muted).
 
 - Use for: list item, row
-- Exports: `Item`
+- Exports: `Item`, `ItemMedia`, `ItemContent`, `ItemTitle`, `ItemDescription`
 - Folder: `src/components/Item/`
 - Depends on: nothing else in shacdn
 - Install: `npm run shacdn:install -- /path/to/your-app --components Item`
@@ -1462,7 +1467,7 @@ import { Separator } from './components/Separator/Separator';
 Alias for Drawer API.
 
 - Use for: sheet, side panel
-- Exports: `Sheet`, `SheetContent`, `SheetHeader`, `SheetTitle`, `SheetDescription`
+- Exports: `Sheet`, `SheetContent`, `SheetHeader`, `SheetFooter`, `SheetTitle`, `SheetDescription`
 - Folder: `src/components/Sheet/`
 - Depends on: Drawer
 - Alias of: Drawer
@@ -1759,7 +1764,7 @@ import { TimePicker } from './components/TimePicker/TimePicker';
 Transient corner notifications.
 
 - Use for: toast, notification, snackbar
-- Exports: `ToastProvider`, `useToast`, `ToastItem`, `ToastViewport`, `ToastTitle`, `ToastDescription`
+- Exports: `ToastProvider`, `useToast`, `useToastActions`, `ToastItem`, `ToastViewport`, `ToastTitle`, `ToastDescription`
 - Folder: `src/components/Toast/`
 - Depends on: nothing else in shacdn
 - Requires provider: ToastProvider

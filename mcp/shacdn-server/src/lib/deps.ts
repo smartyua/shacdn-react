@@ -43,11 +43,17 @@ export const resolveDependencyTree = (componentNames: string[]): string[] => {
 
 export const getProvidersForComponents = (componentNames: string[]): string[] => {
   const providers: string[] = [];
-  if (componentNames.some((n) => n === 'Toast' || n === 'useToast')) {
-    providers.push('ToastProvider — wrap app root; import from Toast/Toast');
+  if (componentNames.some((n) => n === 'Toast' || n === 'Sonner' || n === 'useToast' || n === 'useToastActions')) {
+    providers.push('ToastProvider — wrap app root; call useToastActions() in triggers to avoid re-renders');
   }
   if (componentNames.some((n) => n === 'Tooltip')) {
-    providers.push('TooltipProvider — wrap tree above first Tooltip');
+    providers.push('TooltipProvider — wrap tree above first Tooltip (enables instant warm-handoff)');
+  }
+  if (componentNames.some((n) => n === 'MessageScroller')) {
+    providers.push('MessageScrollerProvider — wrap chat thread around MessageScroller');
+  }
+  if (componentNames.some((n) => n === 'Direction')) {
+    providers.push('DirectionProvider — optional at app root when supporting RTL');
   }
   return providers;
 };

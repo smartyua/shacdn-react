@@ -86,7 +86,7 @@ export const RadioGroupItem = forwardRef<HTMLInputElement, RadioGroupItemProps>(
           {...props}
         />
         <div className={styles.indicator}>
-          {isChecked && <div className={styles.dot} />}
+          <div className={styles.dot} />
         </div>
       </div>
     );

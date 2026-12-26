@@ -1,8 +1,8 @@
 @use '../../styles/variables.scss' as *;
 
-// Semantic status hues (no dedicated $success / $warning tokens yet)
-$status-success: hsl(142 71% 38%);
-$status-warning: hsl(38 92% 50%);
+// Semantic status aliases bound directly to theme tokens
+$status-success: $success;
+$status-warning: $warning;
 
 .topologyPageTitle {
   font-size: $font-size-lg;
@@ -345,8 +345,8 @@ $status-warning: hsl(38 92% 50%);
 }
 
 .topologyPacketToneBlue {
-  fill: color-mix(in srgb, $primary 65%, hsl(217 80% 50%));
-  stroke: color-mix(in srgb, $primary 65%, hsl(217 80% 50%));
+  fill: color-mix(in srgb, $primary 65%, $chart-1);
+  stroke: color-mix(in srgb, $primary 65%, $chart-1);
 }
 
 .topologyPacketToneGreen {
@@ -618,7 +618,7 @@ $status-warning: hsl(38 92% 50%);
 }
 
 .topologyLegendSwatchBlue {
-  background-color: color-mix(in srgb, $primary 65%, hsl(217 80% 50%));
+  background-color: color-mix(in srgb, $primary 65%, $chart-1);
 }
 
 .topologyLegendSwatchGreen {

@@ -45,7 +45,7 @@ export const Countdown = forwardRef<HTMLDivElement, CountdownProps>(
     const targetTime = toTimestamp(target);
     const [parts, setParts] = useState<CountdownParts>(() => getCountdownParts(targetTime, now()));
     const [syncedTarget, setSyncedTarget] = useState(targetTime);
-    if (syncedTarget !== targetTime) {
+    if (!Object.is(syncedTarget, targetTime)) {
       setSyncedTarget(targetTime);
       setParts(getCountdownParts(targetTime, now()));
     }
@@ -58,6 +58,9 @@ export const Countdown = forwardRef<HTMLDivElement, CountdownProps>(
     });
 
     useEffect(() => {
+      if (!Number.isFinite(targetTime) || getCountdownParts(targetTime, nowRef.current()).total === 0) {
+        return undefined;
+      }
       let completed = false;
       const tick = () => {
         const next = getCountdownParts(targetTime, nowRef.current());

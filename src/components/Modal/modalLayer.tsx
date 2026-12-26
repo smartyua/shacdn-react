@@ -13,6 +13,7 @@ import {
   type RefObject,
 } from 'react';
 import { createPortal } from 'react-dom';
+import { prefersReducedMotion } from '../../lib/prefersReducedMotion';
 
 export type ModalVariant = 'dialog' | 'alertdialog' | 'drawer';
 
@@ -47,45 +48,62 @@ export const useBodyScrollLock = (enabled: boolean): void => {
   }, [enabled]);
 };
 
-type InertRestore = {
-  element: Element;
+type InertRegistryEntry = {
+  count: number;
   ariaHidden: string | null;
   inert: boolean;
 };
 
-const applyOutsideInert = (portalContainer: HTMLElement): InertRestore[] => {
-  const restored: InertRestore[] = [];
+const outsideInertRegistry = new Map<Element, InertRegistryEntry>();
+
+const applyOutsideInert = (portalContainer: HTMLElement): Element[] => {
+  const affected: Element[] = [];
 
   Array.from(document.body.children).forEach(child => {
     if (child === portalContainer || child.contains(portalContainer)) {
       return;
     }
-    if (child.hasAttribute('data-shacdn-modal-layer')) {
+    if (
+      child.hasAttribute('data-shacdn-modal-layer') ||
+      child.hasAttribute('data-positioned')
+    ) {
       return;
     }
 
     const el = child as HTMLElement;
-    restored.push({
-      element: child,
-      ariaHidden: el.getAttribute('aria-hidden'),
-      inert: el.inert,
-    });
-    el.setAttribute('aria-hidden', 'true');
-    el.inert = true;
+    const existing = outsideInertRegistry.get(child);
+    if (existing) {
+      existing.count += 1;
+    } else {
+      outsideInertRegistry.set(child, {
+        count: 1,
+        ariaHidden: el.getAttribute('aria-hidden'),
+        inert: el.inert,
+      });
+      el.setAttribute('aria-hidden', 'true');
+      el.inert = true;
+    }
+    affected.push(child);
   });
 
-  return restored;
+  return affected;
 };
 
-const restoreOutsideInert = (restored: InertRestore[]): void => {
-  restored.forEach(({ element, ariaHidden, inert }) => {
-    const el = element as HTMLElement;
-    if (ariaHidden === null) {
-      el.removeAttribute('aria-hidden');
-    } else {
-      el.setAttribute('aria-hidden', ariaHidden);
+const restoreOutsideInert = (affected: Element[]): void => {
+  affected.forEach(element => {
+    const entry = outsideInertRegistry.get(element);
+    if (!entry) return;
+    entry.count -= 1;
+    if (entry.count <= 0) {
+      outsideInertRegistry.delete(element);
+      const el = element as HTMLElement;
+      if (entry.ariaHidden === null) {
+        el.removeAttribute('aria-hidden');
+      } else {
+        el.setAttribute('aria-hidden', entry.ariaHidden);
+      }
+      el.inert = entry.inert;
     }
-    el.inert = inert;
   });
 };
 
@@ -137,6 +155,7 @@ export interface ModalContextValue {
   setOpen: (open: boolean) => void;
   requestClose: () => void;
   variant: ModalVariant;
+  instant: boolean;
   defaultTitleId: string;
   defaultDescriptionId: string;
   titleId: string | null;
@@ -189,6 +208,33 @@ const getInitialFocusTarget = (
   return container;
 };
 
+const activeFocusTrapStack: Array<RefObject<HTMLDivElement | null>> = [];
+const activeModalEscapeStack: Array<() => void> = [];
+let modalEscapeAttached = false;
+
+const onModalEscapeKeyDown = (event: KeyboardEvent): void => {
+  if (event.key !== 'Escape' || event.defaultPrevented) {
+    return;
+  }
+  const topHandler = activeModalEscapeStack[activeModalEscapeStack.length - 1];
+  if (topHandler) {
+    event.preventDefault();
+    topHandler();
+  }
+};
+
+const syncModalEscapeListener = (): void => {
+  if (typeof document === 'undefined') return;
+  const shouldAttach = activeModalEscapeStack.length > 0;
+  if (shouldAttach && !modalEscapeAttached) {
+    document.addEventListener('keydown', onModalEscapeKeyDown);
+    modalEscapeAttached = true;
+  } else if (!shouldAttach && modalEscapeAttached) {
+    document.removeEventListener('keydown', onModalEscapeKeyDown);
+    modalEscapeAttached = false;
+  }
+};
+
 export const useModalFocus = (
   open: boolean,
   contentRef: RefObject<HTMLDivElement | null>,
@@ -220,13 +266,23 @@ export const useModalFocus = (
       return;
     }
 
+    activeFocusTrapStack.push(contentRef);
+
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Tab') {
+        return;
+      }
+      if (activeFocusTrapStack[activeFocusTrapStack.length - 1] !== contentRef) {
         return;
       }
 
       const container = contentRef.current;
       if (!container) {
+        return;
+      }
+
+      const active = document.activeElement as HTMLElement | null;
+      if (active && !container.contains(active) && active.closest?.('[data-positioned="true"]')) {
         return;
       }
 
@@ -239,21 +295,24 @@ export const useModalFocus = (
 
       const first = focusables[0];
       const last = focusables[focusables.length - 1];
-      const active = document.activeElement as HTMLElement;
 
       if (event.shiftKey) {
-        if (active === first || !container.contains(active)) {
+        if (active === first || !active || !container.contains(active)) {
           event.preventDefault();
           last.focus();
         }
-      } else if (active === last || !container.contains(active)) {
+      } else if (active === last || !active || !container.contains(active)) {
         event.preventDefault();
         first.focus();
       }
     };
 
     document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
+    return () => {
+      const idx = activeFocusTrapStack.lastIndexOf(contentRef);
+      if (idx !== -1) activeFocusTrapStack.splice(idx, 1);
+      document.removeEventListener('keydown', onKeyDown);
+    };
   }, [open, contentRef]);
 };
 
@@ -273,46 +332,50 @@ export const useModalDismiss = (
       return;
     }
 
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        requestCloseRef.current();
-      }
-    };
+    const handler = () => requestCloseRef.current();
+    activeModalEscapeStack.push(handler);
+    syncModalEscapeListener();
 
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
+    return () => {
+      const idx = activeModalEscapeStack.lastIndexOf(handler);
+      if (idx !== -1) activeModalEscapeStack.splice(idx, 1);
+      syncModalEscapeListener();
+    };
   }, [open, dismissOnEscape]);
 };
 
+let activeRestoreModalCount = 0;
+let sharedPreModalFocus: HTMLElement | null = null;
+
 export const useRestoreFocusOnClose = (open: boolean): void => {
-  const previousFocusRef = useRef<HTMLElement | null>(null);
-
   useLayoutEffect(() => {
-    if (open) {
-      previousFocusRef.current = document.activeElement as HTMLElement | null;
-      return;
+    if (!open) {
+      return undefined;
     }
 
-    const toRestore = previousFocusRef.current;
-    if (toRestore && document.contains(toRestore)) {
-      toRestore.focus({ preventScroll: true });
+    if (activeRestoreModalCount === 0) {
+      const current = document.activeElement as HTMLElement | null;
+      if (
+        current &&
+        current !== document.body &&
+        !current.closest?.('[data-shacdn-modal-layer]')
+      ) {
+        sharedPreModalFocus = current;
+      }
     }
-    previousFocusRef.current = null;
+    activeRestoreModalCount += 1;
+
+    return () => {
+      activeRestoreModalCount = Math.max(0, activeRestoreModalCount - 1);
+      if (activeRestoreModalCount === 0) {
+        const toRestore = sharedPreModalFocus;
+        sharedPreModalFocus = null;
+        if (toRestore && document.contains(toRestore)) {
+          toRestore.focus({ preventScroll: true });
+        }
+      }
+    };
   }, [open]);
-
-  useEffect(
-    () => () => {
-      if (!open) {
-        return;
-      }
-      const toRestore = previousFocusRef.current;
-      if (toRestore && document.contains(toRestore)) {
-        toRestore.focus({ preventScroll: true });
-      }
-    },
-    [open]
-  );
 };
 
 export interface ModalProviderProps {
@@ -320,6 +383,7 @@ export interface ModalProviderProps {
   defaultOpen?: boolean;
   onOpenChange?: (open: boolean) => void;
   variant?: ModalVariant;
+  instant?: boolean;
   dismissOnOverlayClick?: boolean;
   dismissOnEscape?: boolean;
   preferCancelFocus?: boolean;
@@ -332,6 +396,7 @@ export const ModalProvider = ({
   defaultOpen = false,
   onOpenChange,
   variant = 'dialog',
+  instant = false,
   dismissOnOverlayClick = true,
   dismissOnEscape = true,
   preferCancelFocus = false,
@@ -366,7 +431,6 @@ export const ModalProvider = ({
   }, [setOpen]);
 
   useBodyScrollLock(open);
-  useOutsideInert(open, portalRef);
   useRestoreFocusOnClose(open);
 
   const value = useMemo(
@@ -375,6 +439,7 @@ export const ModalProvider = ({
       setOpen,
       requestClose,
       variant,
+      instant,
       defaultTitleId,
       defaultDescriptionId,
       titleId,
@@ -394,6 +459,7 @@ export const ModalProvider = ({
       setOpen,
       requestClose,
       variant,
+      instant,
       defaultTitleId,
       defaultDescriptionId,
       titleId,
@@ -417,9 +483,29 @@ export interface ModalPortalProps {
 }
 
 export const ModalPortal = ({ children, className = '' }: ModalPortalProps) => {
-  const { open, portalRef, layerSlot } = useModalContext();
+  const { open, portalRef, layerSlot, variant, instant } = useModalContext();
+  const [exiting, setExiting] = useState(false);
+  const [prevOpen, setPrevOpen] = useState(open);
 
-  if (!open || typeof document === 'undefined') {
+  if (open !== prevOpen) {
+    setPrevOpen(open);
+    if (!open && !instant && !prefersReducedMotion()) {
+      setExiting(true);
+    } else if (open) {
+      setExiting(false);
+    }
+  }
+
+  useOutsideInert(open, portalRef);
+
+  useEffect(() => {
+    if (!exiting) return undefined;
+    const duration = variant === 'drawer' ? 160 : 120;
+    const timer = window.setTimeout(() => setExiting(false), duration);
+    return () => window.clearTimeout(timer);
+  }, [exiting, variant]);
+
+  if ((!open && !exiting) || typeof document === 'undefined') {
     return null;
   }
 
@@ -429,6 +515,11 @@ export const ModalPortal = ({ children, className = '' }: ModalPortalProps) => {
       className={className}
       data-shacdn-modal-layer
       data-slot={layerSlot}
+      data-state={open ? 'open' : 'closed'}
+      data-instant={instant ? 'true' : undefined}
+      aria-hidden={!open ? true : undefined}
+      inert={!open ? true : undefined}
+      style={!open ? { pointerEvents: 'none' } : undefined}
     >
       {children}
     </div>,

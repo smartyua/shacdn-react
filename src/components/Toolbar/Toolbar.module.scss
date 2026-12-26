@@ -24,7 +24,7 @@
   height: $control-h-sm;
   padding: 0 $control-px;
   border: none;
-  border-radius: calc($radius-md - 2px);
+  border-radius: $radius-sm;
   background: transparent;
   color: $foreground;
   font-family: $font-sans;
@@ -77,10 +77,9 @@
 .toggleGroup {
   display: inline-flex;
   align-items: center;
-  gap: 1px;
-  padding: 1px;
+  gap: 2px;
+  padding: 2px;
   border-radius: $radius-md;
-  border: $border-width solid $border;
   background: $muted;
 
   &[data-orientation='vertical'] {
@@ -96,18 +95,24 @@
   min-width: calc(#{$control-h-sm} - 4px);
   padding: 0 $spacing-sm;
   border: none;
-  border-radius: calc($radius-md - 2px);
+  border-radius: $radius-sm;
   background: transparent;
   color: $muted-foreground;
   font-family: $font-sans;
   font-size: $font-size-sm;
   font-weight: 500;
   cursor: pointer;
-  transition: background-color $transition-fast, color $transition-fast;
+  transition: background-color $transition-fast, color $transition-fast, box-shadow $transition-fast;
 
   &[data-state='on'] {
     background: $background;
     color: $foreground;
+    box-shadow: $shadow-xs;
+
+    :global(:root[data-theme*='dark']) & {
+      background: color-mix(in srgb, #{$foreground} 10%, #{$muted});
+      box-shadow: $shadow-xs, inset 0 0 0 $border-width $border;
+    }
   }
 
   &:hover:not(:disabled) {

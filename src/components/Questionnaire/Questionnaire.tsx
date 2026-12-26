@@ -32,6 +32,7 @@ export const Questionnaire = forwardRef<HTMLDivElement, QuestionnaireProps>(
       onValueChange,
       onComplete,
       className,
+      onKeyDown: userOnKeyDown,
       ...props
     },
     ref
@@ -41,7 +42,11 @@ export const Questionnaire = forwardRef<HTMLDivElement, QuestionnaireProps>(
     const [finished, setFinished] = useState(false);
     const answers = value ?? internal;
     const total = questions.length;
-    const question = questions[step];
+    const safeStep = total > 0 ? Math.min(step, total - 1) : 0;
+    if (safeStep !== step && total > 0) {
+      setStep(safeStep);
+    }
+    const question = questions[safeStep];
     const answeredCount = questions.filter(item => answers[item.id]).length;
 
     const commit = (next: Record<string, string>) => {
@@ -55,7 +60,9 @@ export const Questionnaire = forwardRef<HTMLDivElement, QuestionnaireProps>(
     };
 
     const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-      if (!question || finished) return;
+      userOnKeyDown?.(event);
+      if (event.defaultPrevented || !question || finished) return;
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
       const index = Number(event.key) - 1;
       const option = question.options[index];
       if (!option || index < 0) return;
